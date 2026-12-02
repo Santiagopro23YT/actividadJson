@@ -160,29 +160,6 @@ body.sidebar-collapsed .sidebar {
     font-size: 1.05rem;
 }
 
-.status-badge {
-    margin-left: auto;
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    background: var(--soft);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-}
-
-.status-badge.ok {
-    background: var(--active-bg);
-    color: var(--active-text);
-    border-color: #cde8be;
-}
-
-.status-badge.error {
-    background: var(--error-bg);
-    color: var(--error-text);
-    border-color: var(--error-border);
-}
-
 .btn-icon-square {
     width: 40px;
     height: 40px;
