@@ -1,0 +1,3 @@
+# Node Modules y package-lock
+/server/node_modules
+/server/package-lock.json
