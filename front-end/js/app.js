@@ -1,47 +1,25 @@
 /**
- * Aplicación principal del panel de gestión académica.
+ * Aplicación Frontend MVP — Gestión Académica SENA
  *
- * El archivo está organizado en módulos lógicos dentro de un único punto de entrada
- * para facilitar su lectura y comprensión:
+ * Estructura modular dentro de app.js:
  *  1. Configuración y estado global
- *  2. Definición de recursos (esquemas del MVP)
+ *  2. Definición de los 6 módulos disponibles en la API
  *  3. Servicio HTTP (GET, POST, PUT, DELETE con fetch, async/await y try/catch)
- *  4. Notificaciones emergentes (mensajes de 10 segundos con código y descripción)
- *  5. Validaciones simples de formularios
- *  6. Utilidades DOM y formato de referencias
- *  7. Vistas del dashboard (inicio, listado, formulario, detalle y confirmación)
- *  8. Controladores CRUD y enrutamiento por hash
- *  9. Inicialización de la aplicación
+ *  4. Mensajes emergentes (toasts de 10 segundos con código HTTP y descripción)
+ *  5. Renderizado de dashboard, tabla, filtros y modal
+ *  6. Controladores CRUD, validación simple, eventos e inicialización
  */
 
 /* ============================================================================
  * MÓDULO 1: CONFIGURACIÓN Y ESTADO GLOBAL
  * ============================================================================ */
 
-/** URL base de la API REST local. */
-const API_URL = 'http://localhost:3000';
+const API_BASE = "http://localhost:3000";
+const TOAST_DURATION_MS = 10000; // 10 segundos
 
-/** Duración exacta de los mensajes emergentes en milisegundos (10 segundos). */
-const TOAST_DURACION_MS = 10000;
-
-/** Catálogo fijo de tipos de documento soportados en los formularios. */
-const TIPOS_DOCUMENTO = [
-    { valor: 'CC', etiqueta: 'Cédula de Ciudadanía (CC)' },
-    { valor: 'TI', etiqueta: 'Tarjeta de Identidad (TI)' },
-    { valor: 'CE', etiqueta: 'Cédula de Extranjería (CE)' },
-    { valor: 'Pasaporte', etiqueta: 'Pasaporte' },
-];
-
-/**
- * Estado compartido en memoria durante la sesión del navegador.
- * @type {{
- *   datos: Record<string, Array<Record<string, any>>>,
- *   busqueda: string,
- *   enviando: boolean
- * }}
- */
-const estado = {
-    datos: {
+const state = {
+    activeSection: "inicio",
+    records: {
         programas: [],
         aprendices: [],
         instructores: [],
@@ -49,1684 +27,876 @@ const estado = {
         matriculas: [],
         calificaciones: [],
     },
-    busqueda: '',
-    enviando: false,
+    filtered: [],
+    editingId: null,
 };
 
-/** Referencias principales a contenedores estáticos del documento HTML. */
-const dom = {
-    navegacion: document.getElementById('navegacion'),
-    contenido: document.getElementById('contenido'),
-    seccionActual: document.getElementById('seccion-actual'),
-    menuLateral: document.getElementById('menu-lateral'),
-    alternarMenu: document.getElementById('alternar-menu'),
-    fondoMenu: document.getElementById('fondo-menu'),
-    estadoServidor: document.getElementById('estado-servidor'),
-    textoEstadoServidor: document.getElementById('texto-estado-servidor'),
-    toastContainer: document.getElementById('toast-container'),
+const els = {
+    sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+    btnToggleMenu: document.getElementById("btn-toggle-menu"),
+    navLinks: document.querySelectorAll(".nav-link[data-section]"),
+    brandLink: document.querySelector(".brand[data-section]"),
+    topbarTitle: document.getElementById("topbar-title"),
+    serverStatus: document.getElementById("server-status"),
+
+    dashboardView: document.getElementById("dashboard-view"),
+    dashboardGrid: document.getElementById("dashboard-grid"),
+    btnRefreshDashboard: document.getElementById("btn-refresh-dashboard"),
+
+    crudView: document.getElementById("crud-view"),
+    moduleTitle: document.getElementById("module-title"),
+    moduleSubtitle: document.getElementById("module-subtitle"),
+    btnRefresh: document.getElementById("btn-refresh"),
+    btnNew: document.getElementById("btn-new"),
+    btnNewLabel: document.getElementById("btn-new-label"),
+    searchInput: document.getElementById("search-input"),
+    totalCount: document.getElementById("total-count"),
+    loadingState: document.getElementById("loading-state"),
+    emptyState: document.getElementById("empty-state"),
+    table: document.getElementById("crud-table"),
+    tableHead: document.getElementById("table-head"),
+    tableBody: document.getElementById("table-body"),
+
+    modalBackdrop: document.getElementById("modal-backdrop"),
+    modalTitle: document.getElementById("modal-title"),
+    btnCloseModal: document.getElementById("btn-close-modal"),
+    btnCancel: document.getElementById("btn-cancel"),
+    form: document.getElementById("crud-form"),
+    formFields: document.getElementById("form-fields"),
+    btnSave: document.getElementById("btn-save"),
+
+    toastContainer: document.getElementById("toast-container"),
 };
 
 /* ============================================================================
- * MÓDULO 2: DEFINICIÓN DE RECURSOS (ESQUEMAS DEL MVP)
+ * MÓDULO 2: DEFINICIÓN DE LOS 6 MÓDULOS DE LA API
  * ============================================================================ */
 
-/**
- * Describe cómo obtener el nombre legible de una persona.
- * @param {Record<string, any>} registro
- * @returns {string}
- */
-function formatearNombrePersona(registro) {
-    return `${registro.nombres || ''} ${registro.apellidos || ''}`.trim() || 'Sin nombre';
-}
-
-/**
- * Describe el documento completo de una persona.
- * @param {Record<string, any>} registro
- * @returns {string}
- */
-function formatearDocumento(registro) {
-    return [registro.tipoDocumento, registro.numeroDocumento].filter(Boolean).join(' ') || '—';
-}
-
-/**
- * Catálogo declarativo de los 6 recursos disponibles en la API.
- * Cada entrada define ícono, campos, columnas de tabla y texto descriptivo.
- */
-const RECURSOS = {
+const MODULES = {
     programas: {
-        clave: 'programas',
-        nombre: 'Programas',
-        singular: 'programa',
-        articulo: 'el',
-        icono: 'graduation-cap.png',
-        descripcion: 'Programas de formación académica',
-        ayudaVacio: 'Registra el primer programa para asociar aprendices y cursos.',
-        campos: [
+        key: "programas",
+        title: "Programas",
+        singular: "Programa",
+        description: "Programas de formación",
+        icon: "graduation-cap.png",
+        columns: ["id", "codigo", "nombre", "nivel", "duracion", "estado"],
+        fields: [
+            { name: "codigo", label: "Código *", type: "text", required: true, placeholder: "Ej. ADSO" },
+            { name: "nombre", label: "Nombre *", type: "text", required: true, placeholder: "Ej. Análisis y Desarrollo de Software" },
             {
-                nombre: 'codigo',
-                etiqueta: 'Código',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 20,
-                mayusculas: true,
-                ejemplo: 'ADSO',
+                name: "nivel",
+                label: "Nivel *",
+                type: "select",
+                required: true,
+                options: ["Tecnólogo", "Técnico", "Operario", "Curso Corto"],
             },
-            {
-                nombre: 'nombre',
-                etiqueta: 'Nombre del programa',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 120,
-                ejemplo: 'Análisis y Desarrollo de Software',
-            },
-            {
-                nombre: 'nivel',
-                etiqueta: 'Nivel de formación',
-                tipo: 'select',
-                requerido: true,
-                indicacion: 'Selecciona el nivel',
-                opciones: [
-                    { valor: 'Tecnólogo', etiqueta: 'Tecnólogo' },
-                    { valor: 'Técnico', etiqueta: 'Técnico' },
-                    { valor: 'Operario', etiqueta: 'Operario' },
-                    { valor: 'Curso Corto', etiqueta: 'Curso Corto' },
-                ],
-            },
-        ],
-        etiquetaRegistro: (registro) => `${registro.codigo ? registro.codigo + ' — ' : ''}${registro.nombre || 'Programa'}`,
-        columnas: [
-            { titulo: 'Código', valor: (r) => r.codigo || '—' },
-            { titulo: 'Programa', valor: (r) => r.nombre || '—' },
-            { titulo: 'Nivel', valor: (r) => r.nivel || '—' },
+            { name: "duracion", label: "Duración (meses)", type: "number", min: 1, max: 60, placeholder: "Ej. 24" },
+            { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
 
     aprendices: {
-        clave: 'aprendices',
-        nombre: 'Aprendices',
-        singular: 'aprendiz',
-        articulo: 'el',
-        icono: 'users-round.png',
-        descripcion: 'Registro de aprendices',
-        ayudaVacio: 'Agrega aprendices para poder matricularlos en los cursos.',
-        dependenciasLectura: ['programas'],
-        campos: [
-            {
-                nombre: 'tipoDocumento',
-                etiqueta: 'Tipo de documento',
-                tipo: 'select',
-                requerido: true,
-                indicacion: 'Selecciona el tipo',
-                opciones: TIPOS_DOCUMENTO,
-            },
-            {
-                nombre: 'numeroDocumento',
-                etiqueta: 'Número de documento',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 20,
-                soloAlfanumerico: true,
-                ejemplo: '1001234567',
-            },
-            {
-                nombre: 'nombres',
-                etiqueta: 'Nombres',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 80,
-                ejemplo: 'Juan David',
-            },
-            {
-                nombre: 'apellidos',
-                etiqueta: 'Apellidos',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 80,
-                ejemplo: 'Pérez López',
-            },
-            {
-                nombre: 'programaId',
-                etiqueta: 'Programa de formación',
-                tipo: 'select',
-                requerido: false,
-                recursoRelacionado: 'programas',
-                indicacion: 'Sin programa asignado (opcional)',
-                anchoCompleto: true,
-            },
-        ],
-        etiquetaRegistro: (registro) => `${formatearNombrePersona(registro)} (${formatearDocumento(registro)})`,
-        columnas: [
-            { titulo: 'Aprendiz', valor: (r) => formatearNombrePersona(r) },
-            { titulo: 'Documento', valor: (r) => formatearDocumento(r) },
-            { titulo: 'Programa', valor: (r) => describirReferencia('programas', r.programaId) },
+        key: "aprendices",
+        title: "Aprendices",
+        singular: "Aprendiz",
+        description: "Gestión de aprendices",
+        icon: "users-round.png",
+        columns: ["id", "documento", "nombres", "apellidos", "correo", "telefono", "ciudad", "estado"],
+        fields: [
+            { name: "documento", label: "Documento *", type: "text", required: true, placeholder: "Ej. 1001234567" },
+            { name: "nombres", label: "Nombres *", type: "text", required: true, placeholder: "Ej. Juan David" },
+            { name: "apellidos", label: "Apellidos *", type: "text", required: true, placeholder: "Ej. Pérez López" },
+            { name: "correo", label: "Correo electrónico *", type: "email", required: true, placeholder: "juan.perez@example.com" },
+            { name: "telefono", label: "Teléfono", type: "tel", placeholder: "Ej. 3001234567" },
+            { name: "fechaNacimiento", label: "Fecha de nacimiento", type: "date" },
+            { name: "ciudad", label: "Ciudad", type: "text", placeholder: "Ej. Neiva" },
+            { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
 
     instructores: {
-        clave: 'instructores',
-        nombre: 'Instructores',
-        singular: 'instructor',
-        articulo: 'el',
-        icono: 'presentation.png',
-        descripcion: 'Equipo de instructores',
-        ayudaVacio: 'Registra los instructores disponibles para los cursos.',
-        campos: [
-            {
-                nombre: 'tipoDocumento',
-                etiqueta: 'Tipo de documento',
-                tipo: 'select',
-                requerido: true,
-                indicacion: 'Selecciona el tipo',
-                opciones: TIPOS_DOCUMENTO,
-            },
-            {
-                nombre: 'numeroDocumento',
-                etiqueta: 'Número de documento',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 20,
-                soloAlfanumerico: true,
-                ejemplo: '12345678',
-            },
-            {
-                nombre: 'nombres',
-                etiqueta: 'Nombres',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 80,
-                ejemplo: 'Carlos Andrés',
-            },
-            {
-                nombre: 'apellidos',
-                etiqueta: 'Apellidos',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 80,
-                ejemplo: 'Ramírez Gómez',
-            },
-            {
-                nombre: 'especialidad',
-                etiqueta: 'Especialidad',
-                tipo: 'text',
-                requerido: false,
-                maxLongitud: 100,
-                ejemplo: 'Desarrollo de Software',
-                anchoCompleto: true,
-            },
-        ],
-        etiquetaRegistro: (registro) => `${formatearNombrePersona(registro)} (${formatearDocumento(registro)})`,
-        columnas: [
-            { titulo: 'Instructor', valor: (r) => formatearNombrePersona(r) },
-            { titulo: 'Documento', valor: (r) => formatearDocumento(r) },
-            { titulo: 'Especialidad', valor: (r) => r.especialidad || 'No especificada' },
+        key: "instructores",
+        title: "Instructores",
+        singular: "Instructor",
+        description: "Equipo de instructores",
+        icon: "presentation.png",
+        columns: ["id", "documento", "nombres", "apellidos", "correo", "especialidad", "estado"],
+        fields: [
+            { name: "documento", label: "Documento *", type: "text", required: true, placeholder: "Ej. 12345678" },
+            { name: "nombres", label: "Nombres *", type: "text", required: true, placeholder: "Ej. Carlos" },
+            { name: "apellidos", label: "Apellidos *", type: "text", required: true, placeholder: "Ej. Ramírez" },
+            { name: "correo", label: "Correo electrónico *", type: "email", required: true, placeholder: "carlos.ramirez@example.com" },
+            { name: "especialidad", label: "Especialidad", type: "text", placeholder: "Ej. Desarrollo de Software" },
+            { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
 
     cursos: {
-        clave: 'cursos',
-        nombre: 'Cursos',
-        singular: 'curso',
-        articulo: 'el',
-        icono: 'book-open.png',
-        descripcion: 'Oferta de cursos',
-        ayudaVacio: 'Crea cursos para asignar instructores y matricular aprendices.',
-        dependenciasLectura: ['programas', 'instructores'],
-        campos: [
+        key: "cursos",
+        title: "Cursos",
+        singular: "Curso",
+        description: "Oferta de cursos",
+        icon: "book-open.png",
+        deps: ["instructores"],
+        columns: ["id", "nombre", "descripcion", "horas", "instructorId", "estado"],
+        fields: [
+            { name: "nombre", label: "Nombre del curso *", type: "text", required: true, placeholder: "Ej. Fundamentos de Java" },
+            { name: "horas", label: "Horas", type: "number", min: 1, max: 500, placeholder: "Ej. 60" },
             {
-                nombre: 'nombre',
-                etiqueta: 'Nombre del curso',
-                tipo: 'text',
-                requerido: true,
-                maxLongitud: 120,
-                ejemplo: 'Fundamentos de JavaScript',
-                anchoCompleto: true,
+                name: "instructorId",
+                label: "Instructor",
+                type: "select",
+                relation: "instructores",
+                optionLabel: (item) => `${item.nombres || ""} ${item.apellidos || ""}`.trim() || `ID ${item.id}`,
+                emptyOption: "Sin instructor asignado",
             },
-            {
-                nombre: 'programaId',
-                etiqueta: 'Programa asociado',
-                tipo: 'select',
-                requerido: false,
-                recursoRelacionado: 'programas',
-                indicacion: 'Sin programa asociado (opcional)',
-            },
-            {
-                nombre: 'instructorId',
-                etiqueta: 'Instructor asignado',
-                tipo: 'select',
-                requerido: false,
-                recursoRelacionado: 'instructores',
-                indicacion: 'Sin instructor asignado (opcional)',
-            },
-        ],
-        etiquetaRegistro: (registro) => registro.nombre || 'Curso sin nombre',
-        columnas: [
-            { titulo: 'Curso', valor: (r) => r.nombre || '—' },
-            { titulo: 'Programa', valor: (r) => describirReferencia('programas', r.programaId) },
-            { titulo: 'Instructor', valor: (r) => describirReferencia('instructores', r.instructorId) },
+            { name: "estado", label: "Estado", type: "select", options: ["Disponible", "Finalizado"] },
+            { name: "descripcion", label: "Descripción", type: "textarea", fullWidth: true, placeholder: "Resumen del contenido del curso" },
         ],
     },
 
     matriculas: {
-        clave: 'matriculas',
-        nombre: 'Matrículas',
-        singular: 'matrícula',
-        articulo: 'la',
-        icono: 'user-round.png',
-        descripcion: 'Inscripciones a cursos',
-        ayudaVacio: 'Registra primero aprendices y cursos para crear una matrícula.',
-        dependenciasLectura: ['aprendices', 'cursos'],
-        campos: [
+        key: "matriculas",
+        title: "Matrículas",
+        singular: "Matrícula",
+        description: "Inscripciones a cursos",
+        icon: "user-round.png",
+        deps: ["aprendices", "cursos"],
+        columns: ["id", "aprendizId", "cursoId", "fechaMatricula", "estado"],
+        fields: [
             {
-                nombre: 'aprendizId',
-                etiqueta: 'Aprendiz',
-                tipo: 'select',
-                requerido: true,
-                recursoRelacionado: 'aprendices',
-                indicacion: 'Selecciona un aprendiz',
+                name: "aprendizId",
+                label: "Aprendiz *",
+                type: "select",
+                required: true,
+                relation: "aprendices",
+                optionLabel: (item) => `${item.nombres || ""} ${item.apellidos || ""}`.trim() || item.documento,
+                emptyOption: "Selecciona un aprendiz",
             },
             {
-                nombre: 'cursoId',
-                etiqueta: 'Curso',
-                tipo: 'select',
-                requerido: true,
-                recursoRelacionado: 'cursos',
-                indicacion: 'Selecciona un curso',
+                name: "cursoId",
+                label: "Curso *",
+                type: "select",
+                required: true,
+                relation: "cursos",
+                optionLabel: (item) => item.nombre || `Curso ${item.id}`,
+                emptyOption: "Selecciona un curso",
             },
             {
-                nombre: 'fecha',
-                etiqueta: 'Fecha de matrícula',
-                tipo: 'date',
-                requerido: true,
-                valorPorDefecto: () => new Date().toISOString().slice(0, 10),
+                name: "fechaMatricula",
+                label: "Fecha de matrícula *",
+                type: "date",
+                required: true,
+                defaultValue: () => new Date().toISOString().slice(0, 10),
             },
-        ],
-        etiquetaRegistro: (registro) =>
-            `${describirReferencia('aprendices', registro.aprendizId)} — ${describirReferencia('cursos', registro.cursoId)}`,
-        columnas: [
-            { titulo: 'Aprendiz', valor: (r) => describirReferencia('aprendices', r.aprendizId) },
-            { titulo: 'Curso', valor: (r) => describirReferencia('cursos', r.cursoId) },
-            { titulo: 'Fecha', valor: (r) => r.fecha || '—' },
+            { name: "estado", label: "Estado", type: "select", options: ["Matriculado", "Retirado"] },
         ],
     },
 
     calificaciones: {
-        clave: 'calificaciones',
-        nombre: 'Calificaciones',
-        singular: 'calificación',
-        articulo: 'la',
-        icono: 'clipboard-check.png',
-        descripcion: 'Resultados académicos',
-        ayudaVacio: 'Registra primero una matrícula para asignar su calificación.',
-        dependenciasLectura: ['matriculas', 'aprendices', 'cursos'],
-        campos: [
+        key: "calificaciones",
+        title: "Calificaciones",
+        singular: "Calificación",
+        description: "Resultados académicos",
+        icon: "clipboard-check.png",
+        deps: ["matriculas", "aprendices", "cursos"],
+        columns: ["id", "matriculaId", "nota", "observacion", "fecha"],
+        fields: [
             {
-                nombre: 'matriculaId',
-                etiqueta: 'Matrícula',
-                tipo: 'select',
-                requerido: true,
-                recursoRelacionado: 'matriculas',
-                indicacion: 'Selecciona una matrícula',
-                anchoCompleto: true,
+                name: "matriculaId",
+                label: "Matrícula *",
+                type: "select",
+                required: true,
+                relation: "matriculas",
+                optionLabel: (item) =>
+                    `${resolveRelationLabel("aprendices", item.aprendizId)} — ${resolveRelationLabel("cursos", item.cursoId)}`,
+                emptyOption: "Selecciona una matrícula",
+                fullWidth: true,
             },
+            { name: "nota", label: "Nota (0.0 - 5.0) *", type: "number", step: "0.1", min: 0, max: 5, required: true, placeholder: "Ej. 4.5" },
             {
-                nombre: 'resultado',
-                etiqueta: 'Resultado',
-                tipo: 'select',
-                requerido: true,
-                indicacion: 'Selecciona el resultado',
-                opciones: [
-                    { valor: 'Aprobado', etiqueta: 'Aprobado' },
-                    { valor: 'No aprobado', etiqueta: 'No aprobado' },
-                ],
+                name: "fecha",
+                label: "Fecha *",
+                type: "date",
+                required: true,
+                defaultValue: () => new Date().toISOString().slice(0, 10),
             },
-            {
-                nombre: 'observacion',
-                etiqueta: 'Observación',
-                tipo: 'textarea',
-                requerido: false,
-                maxLongitud: 300,
-                ejemplo: 'Excelente desempeño en el desarrollo de actividades.',
-                anchoCompleto: true,
-            },
-        ],
-        etiquetaRegistro: (registro) =>
-            `${describirReferencia('matriculas', registro.matriculaId)} (${registro.resultado || 'Sin resultado'})`,
-        columnas: [
-            { titulo: 'Matrícula', valor: (r) => describirReferencia('matriculas', r.matriculaId) },
-            { titulo: 'Resultado', valor: (r) => r.resultado || '—', tipo: 'badge-resultado' },
-            { titulo: 'Observación', valor: (r) => r.observacion || 'Sin observación' },
+            { name: "observacion", label: "Observación", type: "textarea", fullWidth: true, placeholder: "Ej. Excelente desempeño" },
         ],
     },
 };
 
-const LISTA_RECURSOS = Object.values(RECURSOS);
-
 /* ============================================================================
- * MÓDULO 3: SERVICIO HTTP (GET, POST, PUT, DELETE CON FETCH Y TRY/CATCH)
+ * MÓDULO 3: SERVICIO HTTP (GET, POST, PUT, DELETE CON TRY / CATCH)
  * ============================================================================ */
 
 /**
- * Ejecuta una petición HTTP contra la API REST usando async/await, fetch y try/catch.
- *
- * @param {string} ruta Ruta relativa en la API (ejemplo: "/programas" o "/programas/1").
- * @param {RequestInit} [opciones] Configuración opcional de fetch (method, body, headers).
- * @returns {Promise<{ ok: boolean, status: number | string, data: any, errorMensaje?: string }>}
+ * Envía una petición HTTP a la API y devuelve un objeto uniforme con código y datos.
+ * @param {string} endpoint Ruta relativa del recurso (ej. "/aprendices")
+ * @param {RequestInit} [options] Opciones de fetch
  */
-async function ejecutarPeticion(ruta, opciones = {}) {
-    const configuracion = {
-        headers: {
-            'Content-Type': 'application/json',
-            ...(opciones.headers || {}),
-        },
-        ...opciones,
-    };
-
+async function requestApi(endpoint, options = {}) {
     try {
-        const respuesta = await fetch(`${API_URL}${ruta}`, configuracion);
-        const texto = await respuesta.text();
-        let cuerpo = null;
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+            ...options,
+        });
 
-        if (texto) {
+        const text = await response.text();
+        let data = null;
+        if (text) {
             try {
-                cuerpo = JSON.parse(texto);
+                data = JSON.parse(text);
             } catch {
-                cuerpo = texto;
+                data = text;
             }
         }
 
-        if (!respuesta.ok) {
-            const detalle = (cuerpo && cuerpo.error) || respuesta.statusText || 'Error en la solicitud';
-            actualizarIndicadorServidor(false, respuesta.status);
+        if (!response.ok) {
+            updateServerStatus(false, response.status);
             return {
                 ok: false,
-                status: respuesta.status,
-                data: cuerpo,
-                errorMensaje: detalle,
+                status: response.status,
+                data,
+                message: (data && data.error) || response.statusText || "Error en la solicitud",
             };
         }
 
-        actualizarIndicadorServidor(true, respuesta.status);
-        return {
-            ok: true,
-            status: respuesta.status,
-            data: cuerpo,
-        };
+        updateServerStatus(true, response.status);
+        return { ok: true, status: response.status, data };
     } catch (error) {
-        actualizarIndicadorServidor(false, 'Sin conexión');
+        updateServerStatus(false, "Sin conexión");
         return {
             ok: false,
-            status: 'Sin conexión',
+            status: "Sin conexión",
             data: null,
-            errorMensaje: `No se pudo conectar con ${API_URL}. Verifica que el servidor esté encendido.`,
+            message: `No se pudo conectar con ${API_BASE}. Verifica que el servidor esté encendido.`,
         };
     }
 }
 
-/**
- * Obtiene todos los registros de una colección (GET /:recurso).
- * @param {string} recurso
- */
-async function obtenerRegistros(recurso) {
-    return ejecutarPeticion(`/${recurso}`, { method: 'GET' });
+/** Petición GET /:recurso */
+async function getAll(resource) {
+    return requestApi(`/${resource}`, { method: "GET" });
 }
 
-/**
- * Obtiene un registro puntual por identificador (GET /:recurso/:id).
- * @param {string} recurso
- * @param {string|number} id
- */
-async function obtenerRegistroPorId(recurso, id) {
-    return ejecutarPeticion(`/${recurso}/${encodeURIComponent(id)}`, { method: 'GET' });
-}
-
-/**
- * Crea un nuevo registro en el servidor (POST /:recurso).
- * @param {string} recurso
- * @param {Record<string, any>} datos
- */
-async function crearRegistro(recurso, datos) {
-    return ejecutarPeticion(`/${recurso}`, {
-        method: 'POST',
-        body: JSON.stringify(datos),
+/** Petición POST /:recurso */
+async function createItem(resource, payload) {
+    return requestApi(`/${resource}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
     });
 }
 
-/**
- * Actualiza completamente un registro existente (PUT /:recurso/:id).
- * @param {string} recurso
- * @param {string|number} id
- * @param {Record<string, any>} datos
- */
-async function actualizarRegistro(recurso, id, datos) {
-    return ejecutarPeticion(`/${recurso}/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: JSON.stringify(datos),
+/** Petición PUT /:recurso/:id */
+async function updateItem(resource, id, payload) {
+    return requestApi(`/${resource}/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
     });
 }
 
-/**
- * Elimina un registro existente por su identificador (DELETE /:recurso/:id).
- * @param {string} recurso
- * @param {string|number} id
- */
-async function eliminarRegistro(recurso, id) {
-    return ejecutarPeticion(`/${recurso}/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
+/** Petición DELETE /:recurso/:id */
+async function deleteItem(resource, id) {
+    return requestApi(`/${resource}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
     });
 }
 
-/**
- * Actualiza el indicador visual de conexión en la barra superior.
- * @param {boolean} conectado
- * @param {number|string} codigo
- */
-function actualizarIndicadorServidor(conectado, codigo) {
-    dom.estadoServidor.classList.remove('status-badge--ok', 'status-badge--error');
-
-    if (conectado) {
-        dom.estadoServidor.classList.add('status-badge--ok');
-        dom.textoEstadoServidor.textContent = `Servidor en línea (${codigo})`;
+/** Actualiza el indicador visual de estado del servidor en la barra superior. */
+function updateServerStatus(isOnline, code) {
+    els.serverStatus.classList.remove("ok", "error");
+    if (isOnline) {
+        els.serverStatus.classList.add("ok");
+        els.serverStatus.textContent = `En línea (${code})`;
     } else {
-        dom.estadoServidor.classList.add('status-badge--error');
-        dom.textoEstadoServidor.textContent =
-            typeof codigo === 'number' ? `Error HTTP (${codigo})` : 'Sin conexión';
+        els.serverStatus.classList.add("error");
+        els.serverStatus.textContent = typeof code === "number" ? `Error (${code})` : "Sin conexión";
     }
 }
 
 /* ============================================================================
- * MÓDULO 4: NOTIFICACIONES EMERGENTES (TOAST DE 10 SEGUNDOS)
+ * MÓDULO 4: MENSAJES EMERGENTES (DURACIÓN 10 SEGUNDOS)
  * ============================================================================ */
 
 /**
- * Muestra un mensaje emergente durante exactamente 10 segundos con el código HTTP
- * y una descripción clara de la operación realizada o del error ocurrido.
- *
- * @param {{
- *   tipo: 'success' | 'error',
- *   codigo: number | string,
- *   titulo: string,
- *   descripcion: string
- * }} opciones
+ * Muestra un mensaje emergente durante 10 segundos con el código HTTP y descripción.
+ * @param {"success" | "error"} type
+ * @param {number | string} code
+ * @param {string} title
+ * @param {string} description
  */
-function mostrarMensajeEmergente({ tipo, codigo, titulo, descripcion }) {
-    const esError = tipo === 'error';
-    const toast = crearElemento('div', {
-        className: `toast ${esError ? 'toast--error' : 'toast--success'}`,
-        role: esError ? 'alert' : 'status',
-    });
+function showToast(type, code, title, description) {
+    const isError = type === "error";
+    const toast = document.createElement("div");
+    toast.className = `toast ${isError ? "toast-error" : "toast-success"}`;
+    toast.setAttribute("role", isError ? "alert" : "status");
 
-    const icono = crearIcono(esError ? 'circle-alert.png' : 'circle-check.png', 'toast-icon');
-
-    const cuerpo = crearElemento('div', { className: 'toast-body' }, [
-        crearElemento('p', {
-            className: 'toast-title',
-            textContent: `(${codigo}) ${titulo}`,
-        }),
-        crearElemento('p', {
-            className: 'toast-description',
-            textContent: descripcion,
-        }),
-    ]);
-
-    const botonCerrar = crearElemento(
-        'button',
-        {
-            type: 'button',
-            className: 'toast-close',
-            'aria-label': 'Cerrar notificación',
-            title: 'Cerrar notificación',
-        },
-        [crearIcono('x.png')],
+    const icon = document.createElement("span");
+    icon.className = "icon toast-icon";
+    icon.style.setProperty(
+        "--icon-url",
+        `url('../icons/${isError ? "circle-alert.png" : "circle-check.png"}')`
     );
 
-    const barraProgreso = crearElemento('span', {
-        className: 'toast-progress',
-        'aria-hidden': 'true',
-    });
+    const content = document.createElement("div");
+    const titleEl = document.createElement("p");
+    titleEl.className = "toast-title";
+    titleEl.textContent = `(${code}) ${title}`;
 
-    toast.append(icono, cuerpo, botonCerrar, barraProgreso);
-    dom.toastContainer.appendChild(toast);
+    const descEl = document.createElement("p");
+    descEl.className = "toast-desc";
+    descEl.textContent = description;
 
-    // Mantiene un máximo de 4 notificaciones visibles para no saturar la pantalla.
-    while (dom.toastContainer.children.length > 4) {
-        dom.toastContainer.firstElementChild?.remove();
+    content.append(titleEl, descEl);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "toast-close";
+    closeBtn.setAttribute("aria-label", "Cerrar mensaje");
+    const closeIcon = document.createElement("span");
+    closeIcon.className = "icon";
+    closeIcon.style.setProperty("--icon-url", "url('../icons/x.png')");
+    closeBtn.appendChild(closeIcon);
+
+    const progress = document.createElement("span");
+    progress.className = "toast-progress";
+    progress.setAttribute("aria-hidden", "true");
+
+    toast.append(icon, content, closeBtn, progress);
+    els.toastContainer.appendChild(toast);
+
+    // Máximo 4 mensajes visibles simultáneamente
+    while (els.toastContainer.children.length > 4) {
+        els.toastContainer.firstElementChild.remove();
     }
 
-    let temporizador = setTimeout(cerrarToast, TOAST_DURACION_MS);
-
-    function cerrarToast() {
-        clearTimeout(temporizador);
+    const timer = setTimeout(() => toast.remove(), TOAST_DURATION_MS);
+    closeBtn.addEventListener("click", () => {
+        clearTimeout(timer);
         toast.remove();
-    }
-
-    botonCerrar.addEventListener('click', cerrarToast);
+    });
 }
 
 /* ============================================================================
- * MÓDULO 5: VALIDACIONES SIMPLES DE FORMULARIO
+ * MÓDULO 5: UTILIDADES Y RENDERIZADO (DASHBOARD, TABLA, MODAL)
  * ============================================================================ */
 
-/**
- * Limpia y valida los valores capturados de un formulario según la definición del recurso.
- *
- * @param {typeof RECURSOS[keyof typeof RECURSOS]} esquema
- * @param {FormData} formData
- * @returns {{
- *   valido: boolean,
- *   datos: Record<string, any>,
- *   errores: Record<string, string>
- * }}
- */
-function validarFormulario(esquema, formData) {
-    const datos = {};
-    const errores = {};
-
-    for (const campo of esquema.campos) {
-        let valor = String(formData.get(campo.nombre) ?? '').trim();
-
-        if (campo.mayusculas) {
-            valor = valor.toUpperCase();
-        }
-
-        if (campo.requerido && !valor) {
-            errores[campo.nombre] = `El campo "${campo.etiqueta}" es obligatorio.`;
-            continue;
-        }
-
-        if (valor && campo.maxLongitud && valor.length > campo.maxLongitud) {
-            errores[campo.nombre] = `No debe superar ${campo.maxLongitud} caracteres.`;
-            continue;
-        }
-
-        if (valor && campo.soloAlfanumerico && !/^[A-Za-z0-9-]+$/.test(valor)) {
-            errores[campo.nombre] = 'Usa únicamente letras, números o guiones sin espacios.';
-            continue;
-        }
-
-        datos[campo.nombre] = valor;
-    }
-
-    return {
-        valido: Object.keys(errores).length === 0,
-        datos,
-        errores,
-    };
+function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 }
 
-/**
- * Refleja los errores de validación directamente debajo de cada campo en el DOM.
- * @param {HTMLFormElement} formulario
- * @param {Record<string, string>} errores
- */
-function mostrarErroresFormulario(formulario, errores) {
-    formulario.querySelectorAll('.field-error').forEach((el) => {
-        el.textContent = '';
-    });
-    formulario.querySelectorAll('[aria-invalid]').forEach((el) => {
-        el.removeAttribute('aria-invalid');
-    });
-
-    let primerInvalido = null;
-
-    for (const [nombre, mensaje] of Object.entries(errores)) {
-        const control = formulario.elements.namedItem(nombre);
-        const contenedorError = formulario.querySelector(`[data-error-for="${nombre}"]`);
-
-        if (control instanceof HTMLElement) {
-            control.setAttribute('aria-invalid', 'true');
-            if (!primerInvalido) primerInvalido = control;
-        }
-        if (contenedorError) {
-            contenedorError.textContent = mensaje;
-        }
-    }
-
-    primerInvalido?.focus();
+function getRecordId(item) {
+    return item.id ?? item._id;
 }
 
-/* ============================================================================
- * MÓDULO 6: UTILIDADES DOM Y HELPERS DE DATOS
- * ============================================================================ */
+function resolveRelationLabel(relationKey, id) {
+    if (!id) return "—";
+    const list = state.records[relationKey] || [];
+    const found = list.find((item) => String(getRecordId(item)) === String(id));
+    if (!found) return `ID ${id}`;
 
-/**
- * Crea un elemento HTML asignando atributos, propiedades e hijos de forma segura.
- *
- * @param {string} etiqueta
- * @param {Record<string, any>} [atributos]
- * @param {Array<Node|string>} [hijos]
- * @returns {HTMLElement}
- */
-function crearElemento(etiqueta, atributos = {}, hijos = []) {
-    const elemento = document.createElement(etiqueta);
-
-    for (const [clave, valor] of Object.entries(atributos)) {
-        if (valor === undefined || valor === null || valor === false) continue;
-
-        if (clave === 'className') {
-            elemento.className = valor;
-        } else if (clave === 'textContent') {
-            elemento.textContent = valor;
-        } else if (clave === 'value') {
-            elemento.value = valor;
-        } else if (clave.startsWith('on') && typeof valor === 'function') {
-            elemento.addEventListener(clave.slice(2).toLowerCase(), valor);
-        } else if (valor === true) {
-            elemento.setAttribute(clave, '');
-        } else {
-            elemento.setAttribute(clave, String(valor));
-        }
+    if (relationKey === "aprendices" || relationKey === "instructores") {
+        return `${found.nombres || ""} ${found.apellidos || ""}`.trim() || found.documento;
     }
-
-    for (const hijo of hijos) {
-        if (hijo === null || hijo === undefined) continue;
-        elemento.append(typeof hijo === 'string' ? document.createTextNode(hijo) : hijo);
+    if (relationKey === "cursos" || relationKey === "programas") {
+        return found.nombre || `ID ${id}`;
     }
-
-    return elemento;
+    if (relationKey === "matriculas") {
+        return `${resolveRelationLabel("aprendices", found.aprendizId)} — ${resolveRelationLabel("cursos", found.cursoId)}`;
+    }
+    return String(id);
 }
 
-/**
- * Crea un ícono usando las imágenes locales mediante máscara CSS.
- * @param {string} archivo Nombre del archivo dentro de ./icons/
- * @param {string} [claseExtra]
- * @returns {HTMLSpanElement}
- */
-function crearIcono(archivo, claseExtra = '') {
-    const icono = document.createElement('span');
-    icono.className = `icon ${claseExtra}`.trim();
-    icono.setAttribute('aria-hidden', 'true');
-    icono.style.webkitMaskImage = `url('./icons/${archivo}')`;
-    icono.style.maskImage = `url('./icons/${archivo}')`;
-    return icono;
+function formatCellValue(moduleKey, col, item) {
+    const val = item[col];
+    if (col === "instructorId") return resolveRelationLabel("instructores", val);
+    if (col === "aprendizId") return resolveRelationLabel("aprendices", val);
+    if (col === "cursoId") return resolveRelationLabel("cursos", val);
+    if (col === "matriculaId") return resolveRelationLabel("matriculas", val);
+    return val ?? "";
 }
 
-/**
- * Busca una etiqueta legible para un ID relacionado en memoria.
- * @param {string} claveRecurso
- * @param {string|number} id
- * @returns {string}
- */
-function describirReferencia(claveRecurso, id) {
-    if (!id) return 'Sin asignar';
-    const lista = estado.datos[claveRecurso] || [];
-    const encontrado = lista.find((item) => String(item.id) === String(id));
-    if (!encontrado) return `ID ${id}`;
-    return RECURSOS[claveRecurso].etiquetaRegistro(encontrado);
+function renderDashboard() {
+    els.dashboardGrid.innerHTML = Object.values(MODULES)
+        .map((mod) => {
+            const count = state.records[mod.key]?.length ?? 0;
+            return `
+                <button type="button" class="module-card" data-open-module="${escapeHtml(mod.key)}">
+                    <span class="module-card-icon">
+                        <span class="icon" style="--icon-url: url('../icons/${escapeHtml(mod.icon)}')" aria-hidden="true"></span>
+                    </span>
+                    <span>
+                        <div class="module-card-title">${escapeHtml(mod.title)}</div>
+                        <div class="module-card-desc">${escapeHtml(mod.description)}</div>
+                        <div class="module-card-count">${count} ${count === 1 ? "registro" : "registros"}</div>
+                    </span>
+                </button>
+            `;
+        })
+        .join("");
 }
 
-/**
- * Construye las opciones para un campo de tipo select.
- * @param {Record<string, any>} campo
- * @returns {Array<{ valor: string, etiqueta: string }>}
- */
-function obtenerOpcionesCampo(campo) {
-    if (campo.opciones) {
-        return campo.opciones;
+function setLoading(isLoading) {
+    els.loadingState.classList.toggle("hidden", !isLoading);
+    if (isLoading) {
+        els.table.classList.add("hidden");
+        els.emptyState.classList.add("hidden");
     }
-
-    if (campo.recursoRelacionado) {
-        const esquemaRel = RECURSOS[campo.recursoRelacionado];
-        const lista = estado.datos[campo.recursoRelacionado] || [];
-        return lista.map((registro) => ({
-            valor: String(registro.id),
-            etiqueta: esquemaRel.etiquetaRegistro(registro),
-        }));
-    }
-
-    return [];
 }
 
-/**
- * Actualiza el título del documento y la ruta visible en la barra superior.
- * @param {string} modulo
- * @param {string} [subtitulo]
- */
-function actualizarEncabezado(modulo, subtitulo = '') {
-    dom.seccionActual.replaceChildren();
-    dom.seccionActual.append(document.createTextNode(modulo));
+function applyFilter() {
+    const currentList = state.records[state.activeSection] || [];
+    const q = els.searchInput.value.trim().toLowerCase();
 
-    if (subtitulo) {
-        dom.seccionActual.append(
-            crearElemento('span', { className: 'ruta-actual', textContent: ` › ${subtitulo}` }),
+    if (!q) {
+        state.filtered = [...currentList];
+    } else {
+        state.filtered = currentList.filter((item) =>
+            Object.values(item).some((val) => String(val ?? "").toLowerCase().includes(q))
         );
     }
 
-    document.title = `${subtitulo ? `${subtitulo} — ` : ''}${modulo} | Gestión Académica SENA`;
+    renderTable();
 }
 
-/**
- * Genera el menú lateral de navegación con Inicio y los 6 módulos.
- * @param {string} rutaActiva
- */
-function renderizarNavegacion(rutaActiva) {
-    const enlaces = [
-        { hash: '#inicio', texto: 'Inicio', icono: 'house.png', clave: 'inicio' },
-        ...LISTA_RECURSOS.map((recurso) => ({
-            hash: `#${recurso.clave}`,
-            texto: recurso.nombre,
-            icono: recurso.icono,
-            clave: recurso.clave,
-        })),
-    ];
+function renderTable() {
+    const mod = MODULES[state.activeSection];
+    if (!mod) return;
 
-    dom.navegacion.replaceChildren(
-        ...enlaces.map((item) => {
-            const esActual = rutaActiva === item.clave;
-            return crearElemento(
-                'a',
-                {
-                    href: item.hash,
-                    className: 'nav-link',
-                    'aria-current': esActual ? 'page' : null,
-                },
-                [crearIcono(item.icono), crearElemento('span', { textContent: item.texto })],
-            );
-        }),
-    );
-}
+    els.totalCount.textContent = state.filtered.length;
 
-/* ============================================================================
- * MÓDULO 7: VISTAS DEL DASHBOARD (INICIO, LISTADO, FORMULARIO, DETALLE)
- * ============================================================================ */
-
-/**
- * Renderiza la vista principal del dashboard con las tarjetas de los 6 módulos.
- * @param {boolean} [huboErrorCarga=false]
- */
-function renderizarInicio(huboErrorCarga = false) {
-    actualizarEncabezado('Inicio');
-
-    const bienvenida = crearElemento('section', { className: 'welcome' }, [
-        crearElemento('h1', { textContent: 'Panel de Gestión Académica' }),
-        crearElemento('p', {
-            className: 'description',
-            textContent:
-                'Administra programas, aprendices, instructores, cursos, matrículas y calificaciones en tiempo real.',
-        }),
-    ]);
-
-    const resumenBarra = crearElemento('div', { className: 'dashboard-summary' }, [
-        crearElemento('h2', { textContent: 'Módulos disponibles' }),
-        crearElemento(
-            'button',
-            {
-                type: 'button',
-                className: 'button',
-                onClick: () => cargarDashboard(true),
-            },
-            [crearIcono('layout-dashboard.png'), crearElemento('span', { textContent: 'Actualizar conteos' })],
-        ),
-    ]);
-
-    if (huboErrorCarga) {
-        resumenBarra.append(
-            crearElemento('p', {
-                className: 'summary-meta',
-                textContent: 'No se pudieron obtener todos los conteos desde el servidor.',
-            }),
-        );
-    }
-
-    const grilla = crearElemento(
-        'section',
-        { className: 'dashboard-grid', 'aria-label': 'Accesos rápidos a módulos' },
-        LISTA_RECURSOS.map((recurso) => {
-            const total = estado.datos[recurso.clave]?.length ?? 0;
-            const textoConteo = `${total} ${total === 1 ? 'registro' : 'registros'}`;
-
-            return crearElemento(
-                'a',
-                { href: `#${recurso.clave}`, className: 'module-card' },
-                [
-                    crearElemento('span', { className: 'card-icon' }, [crearIcono(recurso.icono)]),
-                    crearElemento('span', {}, [
-                        crearElemento('span', { className: 'card-title', textContent: recurso.nombre }),
-                        crearElemento('span', { className: 'card-description', textContent: recurso.descripcion }),
-                        crearElemento('span', { className: 'card-count', textContent: textoConteo }),
-                    ]),
-                ],
-            );
-        }),
-    );
-
-    dom.contenido.replaceChildren(bienvenida, resumenBarra, grilla);
-}
-
-/**
- * Renderiza el listado de registros con barra de búsqueda y botones Ver, Editar y Eliminar.
- * @param {typeof RECURSOS[keyof typeof RECURSOS]} esquema
- */
-function renderizarListado(esquema) {
-    actualizarEncabezado(esquema.nombre);
-
-    const cabecera = crearElemento('div', { className: 'section-header' }, [
-        crearElemento('div', {}, [
-            crearElemento('h1', { textContent: esquema.nombre }),
-            crearElemento('p', { className: 'description', textContent: esquema.descripcion }),
-        ]),
-        crearElemento('div', { className: 'section-header-actions' }, [
-            crearElemento(
-                'button',
-                {
-                    type: 'button',
-                    className: 'button',
-                    onClick: () => cargarModulo(esquema.clave, true),
-                },
-                [crearIcono('clipboard-list.png'), crearElemento('span', { textContent: 'Consultar (GET)' })],
-            ),
-            crearElemento(
-                'a',
-                { href: `#${esquema.clave}/nuevo`, className: 'button button-primary' },
-                [crearIcono('plus.png'), crearElemento('span', { textContent: `Nuevo ${esquema.singular}` })],
-            ),
-        ]),
-    ]);
-
-    const registros = estado.datos[esquema.clave] || [];
-
-    if (registros.length === 0) {
-        const panelVacio = crearElemento('section', { className: 'panel' }, [
-            crearElemento('div', { className: 'empty-state' }, [
-                crearIcono(esquema.icono),
-                crearElemento('h2', { textContent: `No hay ${esquema.nombre.toLowerCase()} registrados` }),
-                crearElemento('p', { textContent: esquema.ayudaVacio }),
-                crearElemento(
-                    'a',
-                    { href: `#${esquema.clave}/nuevo`, className: 'button button-primary' },
-                    [crearIcono('plus.png'), crearElemento('span', { textContent: `Registrar ${esquema.singular}` })],
-                ),
-            ]),
-        ]);
-
-        dom.contenido.replaceChildren(cabecera, panelVacio);
+    if (state.filtered.length === 0) {
+        els.table.classList.add("hidden");
+        els.emptyState.classList.remove("hidden");
         return;
     }
 
-    const inputBusqueda = crearElemento('input', {
-        type: 'search',
-        value: estado.busqueda,
-        placeholder: `Buscar en ${esquema.nombre.toLowerCase()}...`,
-        'aria-label': `Buscar en ${esquema.nombre.toLowerCase()}`,
-    });
+    els.emptyState.classList.add("hidden");
+    els.table.classList.remove("hidden");
 
-    const botonLimpiar = crearElemento(
-        'button',
-        {
-            type: 'button',
-            className: 'icon-action',
-            'aria-label': 'Limpiar búsqueda',
-            title: 'Limpiar búsqueda',
-            hidden: !estado.busqueda,
-            onClick: () => {
-                estado.busqueda = '';
-                inputBusqueda.value = '';
-                botonLimpiar.hidden = true;
-                actualizarFilasTabla();
-                inputBusqueda.focus();
-            },
-        },
-        [crearIcono('x.png')],
-    );
+    const columns = mod.columns;
 
-    const contador = crearElemento('span', { className: 'record-count' });
+    els.tableHead.innerHTML = `
+        <tr>
+            ${columns.map((col) => `<th>${escapeHtml(col)}</th>`).join("")}
+            <th>Acciones</th>
+        </tr>
+    `;
 
-    const barra = crearElemento('div', { className: 'toolbar' }, [
-        crearElemento('div', { className: 'search' }, [
-            crearIcono('search.png'),
-            inputBusqueda,
-            botonLimpiar,
-        ]),
-        contador,
-    ]);
+    els.tableBody.innerHTML = state.filtered
+        .map((item) => {
+            const id = getRecordId(item);
+            const cells = columns
+                .map((col) => `<td>${escapeHtml(formatCellValue(mod.key, col, item))}</td>`)
+                .join("");
 
-    const cuerpoTabla = crearElemento('tbody');
-
-    const tabla = crearElemento('div', { className: 'table-wrap' }, [
-        crearElemento('table', {}, [
-            crearElemento('thead', {}, [
-                crearElemento('tr', {}, [
-                    ...esquema.columnas.map((col) => crearElemento('th', { scope: 'col', textContent: col.titulo })),
-                    crearElemento('th', { scope: 'col', textContent: 'Acciones' }),
-                ]),
-            ]),
-            cuerpoTabla,
-        ]),
-    ]);
-
-    function actualizarFilasTabla() {
-        const termino = estado.busqueda.trim().toLowerCase();
-        const filtrados = registros.filter((registro) => {
-            if (!termino) return true;
-            return esquema.columnas.some((col) => String(col.valor(registro)).toLowerCase().includes(termino));
-        });
-
-        contador.textContent = `${filtrados.length} de ${registros.length} ${
-            registros.length === 1 ? 'registro' : 'registros'
-        }`;
-
-        if (filtrados.length === 0) {
-            cuerpoTabla.replaceChildren(
-                crearElemento('tr', {}, [
-                    crearElemento('td', {
-                        className: 'no-results',
-                        colspan: esquema.columnas.length + 1,
-                        textContent: 'No se encontraron registros que coincidan con la búsqueda.',
-                    }),
-                ]),
-            );
-            return;
-        }
-
-        cuerpoTabla.replaceChildren(
-            ...filtrados.map((registro) => {
-                const celdas = esquema.columnas.map((col) => {
-                    const textoValor = String(col.valor(registro));
-                    if (col.tipo === 'badge-resultado') {
-                        const claseBadge =
-                            textoValor === 'Aprobado' ? 'badge-aprobado' : 'badge-no-aprobado';
-                        return crearElemento('td', {}, [
-                            crearElemento('span', {
-                                className: `badge-resultado ${claseBadge}`,
-                                textContent: textoValor,
-                            }),
-                        ]);
-                    }
-                    return crearElemento('td', { textContent: textoValor });
-                });
-
-                const acciones = crearElemento('td', {}, [
-                    crearElemento('div', { className: 'actions' }, [
-                        crearElemento(
-                            'a',
-                            {
-                                href: `#${esquema.clave}/ver/${encodeURIComponent(registro.id)}`,
-                                className: 'icon-action',
-                                title: 'Ver detalle',
-                                'aria-label': `Ver ${esquema.singular}`,
-                            },
-                            [crearIcono('eye.png')],
-                        ),
-                        crearElemento(
-                            'a',
-                            {
-                                href: `#${esquema.clave}/editar/${encodeURIComponent(registro.id)}`,
-                                className: 'icon-action',
-                                title: 'Editar registro (PUT)',
-                                'aria-label': `Editar ${esquema.singular}`,
-                            },
-                            [crearIcono('pencil.png')],
-                        ),
-                        crearElemento(
-                            'a',
-                            {
-                                href: `#${esquema.clave}/eliminar/${encodeURIComponent(registro.id)}`,
-                                className: 'icon-action icon-action-danger',
-                                title: 'Eliminar registro (DELETE)',
-                                'aria-label': `Eliminar ${esquema.singular}`,
-                            },
-                            [crearIcono('trash-2.png')],
-                        ),
-                    ]),
-                ]);
-
-                return crearElemento('tr', {}, [...celdas, acciones]);
-            }),
-        );
-    }
-
-    inputBusqueda.addEventListener('input', () => {
-        estado.busqueda = inputBusqueda.value;
-        botonLimpiar.hidden = !estado.busqueda;
-        actualizarFilasTabla();
-    });
-
-    actualizarFilasTabla();
-    dom.contenido.replaceChildren(cabecera, crearElemento('section', { className: 'panel' }, [barra, tabla]));
+            return `
+                <tr>
+                    ${cells}
+                    <td>
+                        <div class="actions-cell">
+                            <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${escapeHtml(id)}">
+                                <span class="icon" style="--icon-url: url('../icons/pencil.png')" aria-hidden="true"></span>
+                                <span>Editar</span>
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">
+                                <span class="icon" style="--icon-url: url('../icons/trash-2.png')" aria-hidden="true"></span>
+                                <span>Eliminar</span>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        })
+        .join("");
 }
 
-/**
- * Renderiza el formulario de creación (POST) o edición (PUT).
- * @param {typeof RECURSOS[keyof typeof RECURSOS]} esquema
- * @param {Record<string, any> | null} registroExistente
- */
-function renderizarFormulario(esquema, registroExistente = null) {
-    const esEdicion = Boolean(registroExistente);
-    const tituloVista = esEdicion ? `Editar ${esquema.singular}` : `Nuevo ${esquema.singular}`;
-    actualizarEncabezado(esquema.nombre, tituloVista);
+function openModal(item = null) {
+    const mod = MODULES[state.activeSection];
+    if (!mod) return;
 
-    const cabecera = crearElemento('div', { className: 'section-header' }, [
-        crearElemento('div', {}, [
-            crearElemento('h1', { textContent: tituloVista }),
-            crearElemento('p', {
-                className: 'description',
-                textContent: esEdicion
-                    ? 'Modifica los campos necesarios y guarda para actualizar el registro en el servidor.'
-                    : 'Completa los campos requeridos para registrar la información en el servidor.',
-            }),
-        ]),
-        crearElemento(
-            'a',
-            { href: `#${esquema.clave}`, className: 'button' },
-            [crearIcono('arrow-left.png'), crearElemento('span', { textContent: 'Volver al listado' })],
-        ),
-    ]);
+    state.editingId = item ? getRecordId(item) : null;
+    els.modalTitle.textContent = item ? `Editar ${mod.singular}` : `Nuevo ${mod.singular}`;
 
-    const grillaCampos = crearElemento('div', { className: 'fields' });
+    els.formFields.innerHTML = mod.fields
+        .map((field) => {
+            const rawVal = item
+                ? item[field.name] ?? ""
+                : typeof field.defaultValue === "function"
+                ? field.defaultValue()
+                : "";
+            const fullClass = field.fullWidth ? " full-width" : "";
+            const idAttr = `field-${field.name}`;
 
-    for (const campo of esquema.campos) {
-        const idControl = `campo-${campo.nombre}`;
-        const valorInicial = esEdicion
-            ? registroExistente[campo.nombre] ?? ''
-            : campo.valorPorDefecto
-              ? campo.valorPorDefecto()
-              : '';
+            let controlHtml = "";
+            if (field.type === "select") {
+                const options = field.relation
+                    ? (state.records[field.relation] || []).map((rel) => ({
+                          value: String(getRecordId(rel)),
+                          label: field.optionLabel(rel),
+                      }))
+                    : (field.options || []).map((opt) => ({ value: opt, label: opt }));
 
-        const etiqueta = crearElemento('label', { for: idControl }, [
-            campo.etiqueta,
-            !campo.requerido ? crearElemento('span', { className: 'optional', textContent: ' (opcional)' }) : null,
-        ]);
+                const firstOpt = field.emptyOption
+                    ? `<option value="">${escapeHtml(field.emptyOption)}</option>`
+                    : "";
 
-        let control;
-        let avisoDependencia = null;
-
-        if (campo.tipo === 'select') {
-            const opciones = obtenerOpcionesCampo(campo);
-            control = crearElemento('select', {
-                id: idControl,
-                name: campo.nombre,
-                required: campo.requerido,
-            });
-
-            control.append(
-                crearElemento('option', {
-                    value: '',
-                    textContent: campo.indicacion || 'Selecciona una opción',
-                }),
-            );
-
-            for (const op of opciones) {
-                control.append(
-                    crearElemento('option', {
-                        value: op.valor,
-                        textContent: op.etiqueta,
-                    }),
-                );
-            }
-
-            control.value = String(valorInicial);
-
-            if (campo.recursoRelacionado && opciones.length === 0) {
-                const nombreRel = RECURSOS[campo.recursoRelacionado].nombre.toLowerCase();
-                avisoDependencia = crearElemento('span', {
-                    className: 'field-hint',
-                    textContent: campo.requerido
-                        ? `No hay ${nombreRel} registrados. Registra uno primero para continuar.`
-                        : `Aún no hay ${nombreRel} registrados; puedes dejar este campo sin asignar.`,
-                });
-            }
-        } else if (campo.tipo === 'textarea') {
-            control = crearElemento('textarea', {
-                id: idControl,
-                name: campo.nombre,
-                rows: 3,
-                maxlength: campo.maxLongitud,
-                placeholder: campo.ejemplo || '',
-                required: campo.requerido,
-            });
-            control.value = String(valorInicial);
-        } else {
-            control = crearElemento('input', {
-                id: idControl,
-                name: campo.nombre,
-                type: campo.tipo || 'text',
-                value: String(valorInicial),
-                maxlength: campo.maxLongitud,
-                placeholder: campo.ejemplo || '',
-                required: campo.requerido,
-            });
-        }
-
-        const contenedorError = crearElemento('span', {
-            className: 'field-error',
-            'data-error-for': campo.nombre,
-            role: 'alert',
-        });
-
-        grillaCampos.append(
-            crearElemento(
-                'div',
-                { className: `field ${campo.anchoCompleto ? 'field-wide' : ''}`.trim() },
-                [etiqueta, control, avisoDependencia, contenedorError],
-            ),
-        );
-    }
-
-    const botonGuardar = crearElemento(
-        'button',
-        { type: 'submit', className: 'button button-primary' },
-        [
-            crearIcono('save.png'),
-            crearElemento('span', { textContent: esEdicion ? 'Actualizar (PUT)' : 'Guardar (POST)' }),
-        ],
-    );
-
-    const formulario = crearElemento('form', { novalidate: true }, [
-        grillaCampos,
-        crearElemento('div', { className: 'form-actions' }, [
-            botonGuardar,
-            crearElemento(
-                'a',
-                { href: `#${esquema.clave}`, className: 'button' },
-                [crearElemento('span', { textContent: 'Cancelar' })],
-            ),
-        ]),
-    ]);
-
-    formulario.addEventListener('submit', async (evento) => {
-        evento.preventDefault();
-        if (estado.enviando) return;
-
-        const validacion = validarFormulario(esquema, new FormData(formulario));
-        if (!validacion.valido) {
-            mostrarErroresFormulario(formulario, validacion.errores);
-            mostrarMensajeEmergente({
-                tipo: 'error',
-                codigo: 'Validación',
-                titulo: 'Formulario incompleto',
-                descripcion: 'Revisa los campos marcados antes de enviar la solicitud al servidor.',
-            });
-            return;
-        }
-
-        estado.enviando = true;
-        botonGuardar.disabled = true;
-
-        try {
-            if (esEdicion) {
-                const payload = { id: registroExistente.id, ...validacion.datos };
-                const resultado = await actualizarRegistro(esquema.clave, registroExistente.id, payload);
-
-                if (resultado.ok) {
-                    mostrarMensajeEmergente({
-                        tipo: 'success',
-                        codigo: resultado.status,
-                        titulo: `${esquema.singular} actualizado`,
-                        descripcion: `Se actualizó ${esquema.articulo} ${esquema.singular} "${esquema.etiquetaRegistro(
-                            resultado.data || payload,
-                        )}" correctamente.`,
-                    });
-                    window.location.hash = `#${esquema.clave}`;
-                } else {
-                    mostrarMensajeEmergente({
-                        tipo: 'error',
-                        codigo: resultado.status,
-                        titulo: `No se pudo actualizar ${esquema.articulo} ${esquema.singular}`,
-                        descripcion: resultado.errorMensaje || 'El servidor rechazó la actualización.',
-                    });
-                }
+                controlHtml = `
+                    <select id="${idAttr}" name="${field.name}" ${field.required ? "required" : ""}>
+                        ${firstOpt}
+                        ${options
+                            .map(
+                                (o) =>
+                                    `<option value="${escapeHtml(o.value)}" ${
+                                        String(rawVal) === String(o.value) ? "selected" : ""
+                                    }>${escapeHtml(o.label)}</option>`
+                            )
+                            .join("")}
+                    </select>
+                `;
+            } else if (field.type === "textarea") {
+                controlHtml = `<textarea id="${idAttr}" name="${field.name}" rows="3" placeholder="${escapeHtml(
+                    field.placeholder || ""
+                )}">${escapeHtml(rawVal)}</textarea>`;
             } else {
-                const resultado = await crearRegistro(esquema.clave, validacion.datos);
+                const extra = [
+                    field.min !== undefined ? `min="${field.min}"` : "",
+                    field.max !== undefined ? `max="${field.max}"` : "",
+                    field.step !== undefined ? `step="${field.step}"` : "",
+                ]
+                    .filter(Boolean)
+                    .join(" ");
 
-                if (resultado.ok) {
-                    mostrarMensajeEmergente({
-                        tipo: 'success',
-                        codigo: resultado.status,
-                        titulo: `${esquema.singular} creado`,
-                        descripcion: `Se creó ${esquema.articulo} ${esquema.singular} "${esquema.etiquetaRegistro(
-                            resultado.data || validacion.datos,
-                        )}" en el servidor.`,
-                    });
-                    window.location.hash = `#${esquema.clave}`;
-                } else {
-                    mostrarMensajeEmergente({
-                        tipo: 'error',
-                        codigo: resultado.status,
-                        titulo: `No se pudo crear ${esquema.articulo} ${esquema.singular}`,
-                        descripcion: resultado.errorMensaje || 'El servidor no pudo guardar el registro.',
-                    });
-                }
+                controlHtml = `<input type="${field.type}" id="${idAttr}" name="${field.name}" value="${escapeHtml(
+                    rawVal
+                )}" placeholder="${escapeHtml(field.placeholder || "")}" ${
+                    field.required ? "required" : ""
+                } ${extra} />`;
             }
-        } finally {
-            estado.enviando = false;
-            botonGuardar.disabled = false;
-        }
-    });
 
-    dom.contenido.replaceChildren(
-        cabecera,
-        crearElemento('section', { className: 'panel panel-content' }, [formulario]),
-    );
+            return `
+                <div class="form-group${fullClass}">
+                    <label for="${idAttr}">${escapeHtml(field.label)}</label>
+                    ${controlHtml}
+                    <span class="field-error" data-error-for="${field.name}"></span>
+                </div>
+            `;
+        })
+        .join("");
+
+    els.modalBackdrop.classList.remove("hidden");
+    els.modalBackdrop.setAttribute("aria-hidden", "false");
+    els.formFields.querySelector("input, select, textarea")?.focus();
 }
 
-/**
- * Renderiza el detalle individual de un registro obtenido por GET /:recurso/:id.
- * @param {typeof RECURSOS[keyof typeof RECURSOS]} esquema
- * @param {Record<string, any>} registro
- */
-function renderizarDetalle(esquema, registro) {
-    actualizarEncabezado(esquema.nombre, `Detalle de ${esquema.singular}`);
-
-    const cabecera = crearElemento('div', { className: 'section-header' }, [
-        crearElemento('div', {}, [
-            crearElemento('h1', { textContent: esquema.etiquetaRegistro(registro) }),
-            crearElemento('p', {
-                className: 'description',
-                textContent: `Información completa del registro #${registro.id}.`,
-            }),
-        ]),
-        crearElemento(
-            'a',
-            { href: `#${esquema.clave}`, className: 'button' },
-            [crearIcono('arrow-left.png'), crearElemento('span', { textContent: 'Volver al listado' })],
-        ),
-    ]);
-
-    const items = [
-        { titulo: 'Identificador', valor: String(registro.id) },
-        ...esquema.campos.map((campo) => {
-            const crudo = registro[campo.nombre];
-            const valor = campo.recursoRelacionado
-                ? describirReferencia(campo.recursoRelacionado, crudo)
-                : crudo || 'No especificado';
-            return { titulo: campo.etiqueta, valor };
-        }),
-    ];
-
-    const lista = crearElemento(
-        'dl',
-        { className: 'detail-list' },
-        items.flatMap((item) => [
-            crearElemento('div', {}, [
-                crearElemento('dt', { textContent: item.titulo }),
-                crearElemento('dd', { textContent: item.valor }),
-            ]),
-        ]),
-    );
-
-    const acciones = crearElemento('div', { className: 'form-actions' }, [
-        crearElemento(
-            'a',
-            {
-                href: `#${esquema.clave}/editar/${encodeURIComponent(registro.id)}`,
-                className: 'button button-primary',
-            },
-            [crearIcono('pencil.png'), crearElemento('span', { textContent: 'Editar registro' })],
-        ),
-        crearElemento(
-            'a',
-            {
-                href: `#${esquema.clave}/eliminar/${encodeURIComponent(registro.id)}`,
-                className: 'button button-danger',
-            },
-            [crearIcono('trash-2.png'), crearElemento('span', { textContent: 'Eliminar registro' })],
-        ),
-    ]);
-
-    dom.contenido.replaceChildren(
-        cabecera,
-        crearElemento('section', { className: 'panel panel-content' }, [lista, acciones]),
-    );
-}
-
-/**
- * Renderiza la confirmación antes de ejecutar la petición DELETE /:recurso/:id.
- * @param {typeof RECURSOS[keyof typeof RECURSOS]} esquema
- * @param {Record<string, any>} registro
- */
-function renderizarConfirmacionEliminar(esquema, registro) {
-    actualizarEncabezado(esquema.nombre, `Eliminar ${esquema.singular}`);
-
-    const cabecera = crearElemento('div', { className: 'section-header' }, [
-        crearElemento('h1', { textContent: `Eliminar ${esquema.singular}` }),
-        crearElemento(
-            'a',
-            { href: `#${esquema.clave}`, className: 'button' },
-            [crearIcono('arrow-left.png'), crearElemento('span', { textContent: 'Volver al listado' })],
-        ),
-    ]);
-
-    const botonConfirmar = crearElemento(
-        'button',
-        {
-            type: 'button',
-            className: 'button button-danger',
-            onClick: async () => {
-                if (estado.enviando) return;
-                estado.enviando = true;
-                botonConfirmar.disabled = true;
-
-                try {
-                    const resultado = await eliminarRegistro(esquema.clave, registro.id);
-                    if (resultado.ok) {
-                        mostrarMensajeEmergente({
-                            tipo: 'success',
-                            codigo: resultado.status,
-                            titulo: `${esquema.singular} eliminado`,
-                            descripcion: `Se eliminó ${esquema.articulo} ${esquema.singular} "${esquema.etiquetaRegistro(
-                                registro,
-                            )}" del servidor.`,
-                        });
-                        window.location.hash = `#${esquema.clave}`;
-                    } else {
-                        mostrarMensajeEmergente({
-                            tipo: 'error',
-                            codigo: resultado.status,
-                            titulo: `No se pudo eliminar ${esquema.articulo} ${esquema.singular}`,
-                            descripcion: resultado.errorMensaje || 'El servidor no pudo eliminar el registro.',
-                        });
-                    }
-                } finally {
-                    estado.enviando = false;
-                    botonConfirmar.disabled = false;
-                }
-            },
-        },
-        [crearIcono('trash-2.png'), crearElemento('span', { textContent: 'Confirmar eliminación (DELETE)' })],
-    );
-
-    const panel = crearElemento('section', { className: 'panel panel-content' }, [
-        crearElemento('p', {
-            className: 'confirm-text',
-            textContent: `¿Seguro que deseas eliminar ${esquema.articulo} ${esquema.singular} "${esquema.etiquetaRegistro(
-                registro,
-            )}"?`,
-        }),
-        crearElemento('p', {
-            className: 'confirm-text',
-            textContent: 'Esta acción enviará una petición DELETE al servidor y no se puede deshacer.',
-        }),
-        crearElemento('div', { className: 'form-actions' }, [
-            botonConfirmar,
-            crearElemento(
-                'a',
-                { href: `#${esquema.clave}`, className: 'button' },
-                [crearElemento('span', { textContent: 'Cancelar' })],
-            ),
-        ]),
-    ]);
-
-    dom.contenido.replaceChildren(cabecera, panel);
-}
-
-/**
- * Renderiza un panel informativo cuando un recurso o registro no se puede cargar.
- * @param {string} titulo
- * @param {string} mensaje
- * @param {string} hashRetorno
- */
-function renderizarPanelError(titulo, mensaje, hashRetorno = '#inicio') {
-    actualizarEncabezado('Aviso', titulo);
-    dom.contenido.replaceChildren(
-        crearElemento('section', { className: 'panel panel-message' }, [
-            crearElemento('h1', { textContent: titulo }),
-            crearElemento('p', { textContent: mensaje }),
-            crearElemento(
-                'a',
-                { href: hashRetorno, className: 'button' },
-                [crearIcono('arrow-left.png'), crearElemento('span', { textContent: 'Volver' })],
-            ),
-        ]),
-    );
+function closeModal() {
+    els.modalBackdrop.classList.add("hidden");
+    els.modalBackdrop.setAttribute("aria-hidden", "true");
+    els.form.reset();
+    state.editingId = null;
 }
 
 /* ============================================================================
- * MÓDULO 8: CONTROLADORES DE FLUJO Y ENRUTAMIENTO
+ * MÓDULO 6: CONTROLADORES CRUD, VALIDACIÓN SIMPLE E INICIALIZACIÓN
  * ============================================================================ */
 
-/**
- * Carga todos los recursos del panel inicial mediante peticiones GET paralelas.
- * @param {boolean} [notificarExito=false]
- */
-async function cargarDashboard(notificarExito = false) {
-    renderizarInicio(false);
+/** Valida campos obligatorios y tipos básicos antes de enviar POST o PUT. */
+function validateForm(mod) {
+    const payload = {};
+    let isValid = true;
 
-    const resultados = await Promise.all(
-        LISTA_RECURSOS.map(async (recurso) => ({
-            clave: recurso.clave,
-            respuesta: await obtenerRegistros(recurso.clave),
-        })),
-    );
+    els.form.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
+    els.form.querySelectorAll(".field-invalid").forEach((el) => el.classList.remove("field-invalid"));
 
-    let primerError = null;
-    let totalRegistros = 0;
+    for (const field of mod.fields) {
+        const input = els.form.elements.namedItem(field.name);
+        const errorEl = els.form.querySelector(`[data-error-for="${field.name}"]`);
+        const rawValue = input ? String(input.value).trim() : "";
 
-    for (const { clave, respuesta } of resultados) {
-        if (respuesta.ok && Array.isArray(respuesta.data)) {
-            estado.datos[clave] = respuesta.data;
-            totalRegistros += respuesta.data.length;
-        } else if (!primerError) {
-            primerError = respuesta;
+        if (field.required && !rawValue) {
+            isValid = false;
+            input?.classList.add("field-invalid");
+            if (errorEl) errorEl.textContent = "Este campo es obligatorio.";
+            continue;
+        }
+
+        if (field.type === "email" && rawValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawValue)) {
+            isValid = false;
+            input?.classList.add("field-invalid");
+            if (errorEl) errorEl.textContent = "Ingresa un correo electrónico válido.";
+            continue;
+        }
+
+        if (field.type === "number" && rawValue !== "") {
+            const num = Number(rawValue);
+            if (Number.isNaN(num) || (field.min !== undefined && num < field.min) || (field.max !== undefined && num > field.max)) {
+                isValid = false;
+                input?.classList.add("field-invalid");
+                if (errorEl) errorEl.textContent = `Ingresa un número válido (${field.min ?? 0} - ${field.max ?? "máx"}).`;
+                continue;
+            }
+            payload[field.name] = num;
+        } else {
+            payload[field.name] = rawValue;
         }
     }
 
-    renderizarInicio(Boolean(primerError));
+    return { isValid, payload };
+}
 
-    if (primerError) {
-        mostrarMensajeEmergente({
-            tipo: 'error',
-            codigo: primerError.status,
-            titulo: 'Error al consultar el panel',
-            descripcion: primerError.errorMensaje || 'No fue posible cargar los datos iniciales.',
-        });
-    } else if (notificarExito) {
-        mostrarMensajeEmergente({
-            tipo: 'success',
-            codigo: 200,
-            titulo: 'Panel actualizado',
-            descripcion: `Se consultaron los 6 módulos correctamente (${totalRegistros} registros en total).`,
-        });
+/** Carga los 6 módulos para el Dashboard inicial (GET). */
+async function loadDashboard(notifySuccess = false) {
+    const keys = Object.keys(MODULES);
+    const responses = await Promise.all(
+        keys.map(async (key) => ({ key, res: await getAll(key) }))
+    );
+
+    let firstError = null;
+    let total = 0;
+
+    for (const { key, res } of responses) {
+        if (res.ok && Array.isArray(res.data)) {
+            state.records[key] = res.data;
+            total += res.data.length;
+        } else if (!firstError) {
+            firstError = res;
+        }
+    }
+
+    renderDashboard();
+
+    if (firstError) {
+        showToast("error", firstError.status, "Error al consultar el panel", firstError.message);
+    } else if (notifySuccess) {
+        showToast(
+            "success",
+            200,
+            "Panel consultado",
+            `Se consultaron los 6 módulos correctamente (${total} registros en total).`
+        );
     }
 }
 
-/**
- * Carga un módulo y sus catálogos relacionados mediante peticiones GET.
- * @param {string} claveRecurso
- * @param {boolean} [notificarSiempre=false]
- */
-async function cargarModulo(claveRecurso, notificarSiempre = false) {
-    const esquema = RECURSOS[claveRecurso];
-    const dependencias = esquema.dependenciasLectura || [];
-    const clavesACargar = [claveRecurso, ...dependencias];
+/** Consulta los registros de un módulo mediante GET y actualiza la tabla. */
+async function loadModule(moduleKey, showSuccessToast = true) {
+    const mod = MODULES[moduleKey];
+    if (!mod) return;
 
-    const resultados = await Promise.all(
-        clavesACargar.map(async (clave) => ({
-            clave,
-            respuesta: await obtenerRegistros(clave),
-        })),
+    setLoading(true);
+    const deps = mod.deps || [];
+    const targets = [moduleKey, ...deps];
+
+    const responses = await Promise.all(
+        targets.map(async (key) => ({ key, res: await getAll(key) }))
     );
 
-    const principal = resultados.find((item) => item.clave === claveRecurso)?.respuesta;
-
-    for (const { clave, respuesta } of resultados) {
-        if (respuesta.ok && Array.isArray(respuesta.data)) {
-            estado.datos[clave] = respuesta.data;
+    for (const { key, res } of responses) {
+        if (res.ok && Array.isArray(res.data)) {
+            state.records[key] = res.data;
         }
     }
 
-    if (!principal || !principal.ok) {
-        const codigoError = principal?.status ?? 'Sin conexión';
-        const detalle = principal?.errorMensaje || 'No se pudo consultar el listado en el servidor.';
+    const mainRes = responses.find((r) => r.key === moduleKey)?.res;
+    setLoading(false);
 
-        mostrarMensajeEmergente({
-            tipo: 'error',
-            codigo: codigoError,
-            titulo: `Error al consultar ${esquema.nombre.toLowerCase()}`,
-            descripcion: detalle,
-        });
-        renderizarPanelError(`No se pudo cargar ${esquema.nombre}`, detalle, '#inicio');
-        return;
-    }
-
-    if (notificarSiempre) {
-        const total = estado.datos[claveRecurso].length;
-        mostrarMensajeEmergente({
-            tipo: 'success',
-            codigo: principal.status,
-            titulo: `Consulta de ${esquema.nombre.toLowerCase()}`,
-            descripcion: `Se obtuvieron ${total} ${total === 1 ? 'registro' : 'registros'} desde el servidor.`,
-        });
-    }
-
-    renderizarListado(esquema);
-}
-
-/**
- * Carga las dependencias necesarias para un formulario y abre la vista de creación o edición.
- * @param {string} claveRecurso
- * @param {string | null} id
- */
-async function abrirFormulario(claveRecurso, id = null) {
-    const esquema = RECURSOS[claveRecurso];
-    const dependencias = esquema.dependenciasLectura || [];
-
-    for (const dep of dependencias) {
-        const respDep = await obtenerRegistros(dep);
-        if (respDep.ok && Array.isArray(respDep.data)) {
-            estado.datos[dep] = respDep.data;
-        }
-    }
-
-    if (!id) {
-        renderizarFormulario(esquema, null);
-        return;
-    }
-
-    const respuesta = await obtenerRegistroPorId(claveRecurso, id);
-    if (!respuesta.ok || !respuesta.data) {
-        mostrarMensajeEmergente({
-            tipo: 'error',
-            codigo: respuesta.status,
-            titulo: `${esquema.singular} no encontrado`,
-            descripcion: respuesta.errorMensaje || `No se encontró el registro #${id} para editar.`,
-        });
-        renderizarPanelError(
-            'Registro no disponible',
-            `No fue posible recuperar el registro #${id} del servidor.`,
-            `#${claveRecurso}`,
+    if (!mainRes || !mainRes.ok) {
+        state.records[moduleKey] = [];
+        applyFilter();
+        showToast(
+            "error",
+            mainRes?.status ?? "Sin conexión",
+            `Error al consultar ${mod.title.toLowerCase()}`,
+            mainRes?.message || "No fue posible obtener los datos del servidor."
         );
         return;
     }
 
-    renderizarFormulario(esquema, respuesta.data);
+    applyFilter();
+
+    if (showSuccessToast) {
+        const count = state.records[moduleKey].length;
+        showToast(
+            "success",
+            mainRes.status,
+            `Consulta de ${mod.title.toLowerCase()}`,
+            `Se consultaron ${count} ${count === 1 ? "registro" : "registros"} desde /${moduleKey}.`
+        );
+    }
 }
 
-/**
- * Abre la vista de detalle o confirmación de eliminación cargando el registro puntual por GET.
- * @param {string} claveRecurso
- * @param {string} accion
- * @param {string} id
- */
-async function abrirRegistroIndividual(claveRecurso, accion, id) {
-    const esquema = RECURSOS[claveRecurso];
-    const dependencias = esquema.dependenciasLectura || [];
+/** Guarda un registro nuevo (POST) o editado (PUT). */
+async function saveRecord(event) {
+    event.preventDefault();
+    const mod = MODULES[state.activeSection];
+    if (!mod) return;
 
-    for (const dep of dependencias) {
-        const respDep = await obtenerRegistros(dep);
-        if (respDep.ok && Array.isArray(respDep.data)) {
-            estado.datos[dep] = respDep.data;
-        }
-    }
-
-    const respuesta = await obtenerRegistroPorId(claveRecurso, id);
-    if (!respuesta.ok || !respuesta.data) {
-        mostrarMensajeEmergente({
-            tipo: 'error',
-            codigo: respuesta.status,
-            titulo: `No se encontró ${esquema.articulo} ${esquema.singular}`,
-            descripcion: respuesta.errorMensaje || `El registro #${id} no existe en el servidor.`,
-        });
-        renderizarPanelError(
-            'Registro no encontrado',
-            `No existe un registro con identificador #${id}.`,
-            `#${claveRecurso}`,
+    const { isValid, payload } = validateForm(mod);
+    if (!isValid) {
+        showToast(
+            "error",
+            "Validación",
+            "Campos incompletos o inválidos",
+            "Revisa los campos marcados en rojo antes de guardar."
         );
         return;
     }
 
-    if (accion === 'ver') {
-        mostrarMensajeEmergente({
-            tipo: 'success',
-            codigo: respuesta.status,
-            titulo: `Detalle consultado`,
-            descripcion: `Se consultó ${esquema.articulo} ${esquema.singular} "${esquema.etiquetaRegistro(
-                respuesta.data,
-            )}".`,
-        });
-        renderizarDetalle(esquema, respuesta.data);
-    } else {
-        renderizarConfirmacionEliminar(esquema, respuesta.data);
+    const editingId = state.editingId;
+    const isEdit = Boolean(editingId);
+    els.btnSave.disabled = true;
+
+    try {
+        const res = isEdit
+            ? await updateItem(mod.key, editingId, { id: editingId, ...payload })
+            : await createItem(mod.key, payload);
+
+        if (!res.ok) {
+            showToast(
+                "error",
+                res.status,
+                `No se pudo ${isEdit ? "actualizar" : "crear"} el ${mod.singular.toLowerCase()}`,
+                res.message
+            );
+            return;
+        }
+
+        closeModal();
+        showToast(
+            "success",
+            res.status,
+            isEdit ? `${mod.singular} actualizado` : `${mod.singular} creado`,
+            isEdit
+                ? `Se actualizó el registro #${editingId} en /${mod.key}.`
+                : `Se registró un nuevo ${mod.singular.toLowerCase()} en /${mod.key}.`
+        );
+
+        await loadModule(mod.key, false);
+    } finally {
+        els.btnSave.disabled = false;
     }
 }
 
-/**
- * Interpreta el hash de la URL (#modulo/accion/id) y ejecuta la vista correspondiente.
- */
-async function navegarSegunHash() {
-    cerrarMenuMovil();
+/** Elimina un registro mediante DELETE /:recurso/:id. */
+async function deleteRecord(id) {
+    const mod = MODULES[state.activeSection];
+    if (!mod) return;
 
-    const hashLimpio = window.location.hash.replace(/^#/, '').trim();
-    const partes = hashLimpio ? hashLimpio.split('/') : ['inicio'];
-    const modulo = partes[0] || 'inicio';
-    const accion = partes[1] || '';
-    const id = partes[2] ? decodeURIComponent(partes[2]) : '';
+    if (!confirm(`¿Seguro que deseas eliminar este ${mod.singular.toLowerCase()}?`)) return;
 
-    if (modulo === 'inicio' || !RECURSOS[modulo]) {
-        estado.busqueda = '';
-        renderizarNavegacion('inicio');
-        await cargarDashboard(false);
+    const res = await deleteItem(mod.key, id);
+
+    if (!res.ok) {
+        showToast(
+            "error",
+            res.status,
+            `No se pudo eliminar el ${mod.singular.toLowerCase()}`,
+            res.message
+        );
         return;
     }
 
-    renderizarNavegacion(modulo);
+    showToast(
+        "success",
+        res.status,
+        `${mod.singular} eliminado`,
+        `Se eliminó el registro #${id} de /${mod.key}.`
+    );
 
-    if (!accion) {
-        await cargarModulo(modulo, true);
-    } else if (accion === 'nuevo') {
-        await abrirFormulario(modulo, null);
-    } else if (accion === 'editar' && id) {
-        await abrirFormulario(modulo, id);
-    } else if ((accion === 'ver' || accion === 'eliminar') && id) {
-        await abrirRegistroIndividual(modulo, accion, id);
-    } else {
-        await cargarModulo(modulo, false);
-    }
+    await loadModule(mod.key, false);
 }
 
-/* ============================================================================
- * MÓDULO 9: MENÚ ADAPTATIVO E INICIALIZACIÓN DE LA APLICACIÓN
- * ============================================================================ */
+/** Cambia entre el Dashboard inicial y cualquiera de los 6 módulos CRUD. */
+function selectSection(sectionKey) {
+    state.activeSection = sectionKey;
+    els.searchInput.value = "";
+    closeMobileMenu();
 
-/** Cierra el cajón lateral en pantallas pequeñas. */
-function cerrarMenuMovil() {
-    document.body.classList.remove('menu-open');
-    dom.fondoMenu.hidden = true;
-}
-
-/** Alterna el menú lateral según el ancho de pantalla actual. */
-function alternarMenuLateral() {
-    const esMovil = window.matchMedia('(max-width: 760px)').matches;
-
-    if (esMovil) {
-        const abierto = document.body.classList.toggle('menu-open');
-        dom.fondoMenu.hidden = !abierto;
-        dom.alternarMenu.setAttribute('aria-expanded', String(abierto));
-    } else {
-        const colapsado = document.body.classList.toggle('sidebar-collapsed');
-        dom.alternarMenu.setAttribute('aria-expanded', String(!colapsado));
-    }
-}
-
-/** Punto de entrada principal cuando el DOM está listo. */
-function iniciarAplicacion() {
-    dom.alternarMenu.addEventListener('click', alternarMenuLateral);
-    dom.fondoMenu.addEventListener('click', cerrarMenuMovil);
-
-    window.addEventListener('hashchange', () => {
-        estado.busqueda = '';
-        navegarSegunHash();
+    els.navLinks.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.section === sectionKey);
     });
 
-    navegarSegunHash();
+    if (sectionKey === "inicio" || !MODULES[sectionKey]) {
+        els.topbarTitle.textContent = "Inicio";
+        els.dashboardView.classList.remove("hidden");
+        els.crudView.classList.add("hidden");
+        loadDashboard(false);
+        return;
+    }
+
+    const mod = MODULES[sectionKey];
+    els.topbarTitle.textContent = mod.title;
+    els.moduleTitle.textContent = mod.title;
+    els.moduleSubtitle.innerHTML = `CRUD conectado a <code>${API_BASE}/${escapeHtml(mod.key)}</code>`;
+    els.btnNewLabel.textContent = `Nuevo ${mod.singular}`;
+
+    els.dashboardView.classList.add("hidden");
+    els.crudView.classList.remove("hidden");
+    loadModule(mod.key, true);
 }
 
-document.addEventListener('DOMContentLoaded', iniciarAplicacion);
+function closeMobileMenu() {
+    document.body.classList.remove("menu-open");
+    els.sidebarBackdrop.classList.add("hidden");
+}
+
+function toggleMenu() {
+    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    if (isMobile) {
+        const isOpen = document.body.classList.toggle("menu-open");
+        els.sidebarBackdrop.classList.toggle("hidden", !isOpen);
+    } else {
+        document.body.classList.toggle("sidebar-collapsed");
+    }
+}
+
+/* Eventos de la interfaz */
+els.btnToggleMenu.addEventListener("click", toggleMenu);
+els.sidebarBackdrop.addEventListener("click", closeMobileMenu);
+els.brandLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    selectSection("inicio");
+});
+els.navLinks.forEach((btn) => {
+    btn.addEventListener("click", () => selectSection(btn.dataset.section));
+});
+
+els.dashboardGrid.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-open-module]");
+    if (card) selectSection(card.dataset.openModule);
+});
+
+els.btnRefreshDashboard.addEventListener("click", () => loadDashboard(true));
+els.btnRefresh.addEventListener("click", () => loadModule(state.activeSection, true));
+els.btnNew.addEventListener("click", () => openModal());
+els.btnCloseModal.addEventListener("click", closeModal);
+els.btnCancel.addEventListener("click", closeModal);
+els.modalBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.modalBackdrop) closeModal();
+});
+els.searchInput.addEventListener("input", applyFilter);
+els.form.addEventListener("submit", saveRecord);
+
+els.tableBody.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+
+    const { action, id } = btn.dataset;
+    const currentList = state.records[state.activeSection] || [];
+
+    if (action === "edit") {
+        const item = currentList.find((r) => String(getRecordId(r)) === String(id));
+        if (item) openModal(item);
+    } else if (action === "delete") {
+        deleteRecord(id);
+    }
+});
+
+// Inicializar aplicación
+selectSection("inicio");

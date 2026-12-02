@@ -1,64 +1,160 @@
-<!doctype html>
-<html lang="es">
+<!DOCTYPE html>
+<html lang="es-CO">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#ffffff">
-    <title>Inicio | Gestión Académica SENA</title>
-    <link rel="icon" type="image/png" href="./img/logo_sena.png">
-    <link rel="stylesheet" href="./css/styles.css">
-    <script type="module" src="./js/app.js"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestión Académica SENA</title>
+    <link rel="icon" type="image/png" href="./img/logo_sena.png" />
+    <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-    <a class="skip-link" href="#contenido">Saltar al contenido</a>
-
     <div class="app-shell">
-        <aside id="menu-lateral" class="sidebar" aria-label="Barra lateral">
-            <a class="brand" href="#inicio">
-                <img src="./img/logo_sena.png" alt="Logo SENA" width="46" height="46">
-                <span>Gestión <br>Académica</span>
+        <aside id="sidebar" class="sidebar" aria-label="Menú lateral">
+            <a href="#inicio" class="brand" data-section="inicio">
+                <img src="./img/logo_sena.png" alt="Logo SENA" width="44" height="44" />
+                <span>Gestión <br />Académica</span>
             </a>
-            <nav id="navegacion" aria-label="Menú principal"></nav>
+
+            <nav id="nav-menu" class="nav-menu" aria-label="Navegación principal">
+                <button type="button" class="nav-link active" data-section="inicio">
+                    <span class="icon" style="--icon-url: url('../icons/house.png')" aria-hidden="true"></span>
+                    <span>Inicio</span>
+                </button>
+                <button type="button" class="nav-link" data-section="programas">
+                    <span class="icon" style="--icon-url: url('../icons/graduation-cap.png')" aria-hidden="true"></span>
+                    <span>Programas</span>
+                </button>
+                <button type="button" class="nav-link" data-section="aprendices">
+                    <span class="icon" style="--icon-url: url('../icons/users-round.png')" aria-hidden="true"></span>
+                    <span>Aprendices</span>
+                </button>
+                <button type="button" class="nav-link" data-section="instructores">
+                    <span class="icon" style="--icon-url: url('../icons/presentation.png')" aria-hidden="true"></span>
+                    <span>Instructores</span>
+                </button>
+                <button type="button" class="nav-link" data-section="cursos">
+                    <span class="icon" style="--icon-url: url('../icons/book-open.png')" aria-hidden="true"></span>
+                    <span>Cursos</span>
+                </button>
+                <button type="button" class="nav-link" data-section="matriculas">
+                    <span class="icon" style="--icon-url: url('../icons/user-round.png')" aria-hidden="true"></span>
+                    <span>Matrículas</span>
+                </button>
+                <button type="button" class="nav-link" data-section="calificaciones">
+                    <span class="icon" style="--icon-url: url('../icons/clipboard-check.png')" aria-hidden="true"></span>
+                    <span>Calificaciones</span>
+                </button>
+            </nav>
         </aside>
 
-        <div id="fondo-menu" class="backdrop" hidden></div>
+        <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
         <div class="workspace">
             <header class="topbar">
-                <button
-                    type="button"
-                    id="alternar-menu"
-                    class="icon-button"
-                    aria-controls="menu-lateral"
-                    aria-expanded="true"
-                    aria-label="Alternar menú lateral"
-                    title="Alternar menú lateral"
-                >
-                    <span class="icon icon-menu" aria-hidden="true"></span>
+                <button type="button" id="btn-toggle-menu" class="btn-icon-square" aria-label="Alternar menú" title="Alternar menú">
+                    <span class="icon" style="--icon-url: url('../icons/menu.png')" aria-hidden="true"></span>
                 </button>
-
-                <span id="seccion-actual" class="section-name">Inicio</span>
-
-                <div class="topbar-actions">
-                    <span id="estado-servidor" class="status-badge" title="Estado de conexión con la API">
-                        <span class="status-dot" aria-hidden="true"></span>
-                        <span id="texto-estado-servidor">Conectando...</span>
-                    </span>
-                </div>
+                <span id="topbar-title" class="topbar-title">Inicio</span>
+                <span id="server-status" class="status-badge">Conectando...</span>
             </header>
 
-            <main id="contenido" tabindex="-1"></main>
+            <main class="app-container">
+                <!-- Vista Dashboard (Inicio) -->
+                <section id="dashboard-view">
+                    <div class="welcome-card">
+                        <div>
+                            <h1>Panel de Gestión Académica</h1>
+                            <p class="subtitle">Consulta, registra, edita y elimina registros conectados a <code>http://localhost:3000</code>.</p>
+                        </div>
+                        <button type="button" id="btn-refresh-dashboard" class="btn btn-secondary">
+                            <span class="icon" style="--icon-url: url('../icons/layout-dashboard.png')" aria-hidden="true"></span>
+                            <span>Actualizar panel</span>
+                        </button>
+                    </div>
+
+                    <div id="dashboard-grid" class="dashboard-grid"></div>
+                </section>
+
+                <!-- Vista CRUD del módulo activo -->
+                <section id="crud-view" class="hidden">
+                    <header class="app-header">
+                        <div>
+                            <h1 id="module-title">Módulo</h1>
+                            <p id="module-subtitle" class="subtitle"></p>
+                        </div>
+                        <div class="header-actions">
+                            <button type="button" id="btn-refresh" class="btn btn-secondary" title="Consultar registros (GET)">
+                                <span class="icon" style="--icon-url: url('../icons/clipboard-list.png')" aria-hidden="true"></span>
+                                <span>Recargar</span>
+                            </button>
+                            <button type="button" id="btn-new" class="btn btn-primary">
+                                <span class="icon" style="--icon-url: url('../icons/plus.png')" aria-hidden="true"></span>
+                                <span id="btn-new-label">Nuevo registro</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="toolbar">
+                        <div class="search-wrapper">
+                            <span class="icon search-icon" style="--icon-url: url('../icons/search.png')" aria-hidden="true"></span>
+                            <input
+                                type="search"
+                                id="search-input"
+                                placeholder="Buscar en la tabla..."
+                                aria-label="Buscar registros"
+                            />
+                        </div>
+                        <div class="stats">
+                            Total: <strong id="total-count">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div id="loading-state" class="state-message hidden">
+                            Cargando registros...
+                        </div>
+
+                        <div id="empty-state" class="state-message hidden">
+                            No hay registros guardados todavía.
+                        </div>
+
+                        <div class="table-responsive">
+                            <table id="crud-table" class="hidden">
+                                <thead id="table-head"></thead>
+                                <tbody id="table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </main>
         </div>
     </div>
 
-    <div
-        id="toast-container"
-        class="toast-container"
-        aria-live="polite"
-        aria-atomic="false"
-        aria-label="Notificaciones del sistema"
-    ></div>
+    <!-- Modal Crear / Editar -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-header">
+                <h2 id="modal-title">Nuevo registro</h2>
+                <button type="button" id="btn-close-modal" class="btn-icon-close" aria-label="Cerrar">
+                    <span class="icon" style="--icon-url: url('../icons/x.png')" aria-hidden="true"></span>
+                </button>
+            </div>
+            <form id="crud-form" novalidate>
+                <div id="form-fields" class="form-grid"></div>
+                <div class="modal-footer">
+                    <button type="button" id="btn-cancel" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" id="btn-save" class="btn btn-primary">
+                        <span class="icon" style="--icon-url: url('../icons/save.png')" aria-hidden="true"></span>
+                        <span>Guardar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <noscript>Activa JavaScript para utilizar el panel de gestión académica.</noscript>
+    <!-- Mensajes emergentes (10 segundos) -->
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="./js/app.js"></script>
 </body>
 </html>
