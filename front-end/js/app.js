@@ -1,51 +1,99 @@
 /**
  * Cliente HTTP para la API REST (http://localhost:3000).
- * Contiene únicamente las peticiones GET, POST, PUT y DELETE hacia JSON Server.
+ * Centraliza las peticiones GET, POST, PUT y DELETE hacia JSON Server,
+ * con control de tiempo de espera, validación de parámetros y respuestas uniformes.
  */
 
 /* ============================================================================
- * MÓDULO 1: CONFIGURACIÓN DE LA API
+ * MÓDULO 1: CONFIGURACIÓN DE LA API Y CATÁLOGO DE ERRORES HTTP
  * ============================================================================ */
 
 const API_URL = "http://localhost:3000";
-const RECURSOS = ["programas", "aprendices", "instructores", "cursos", "matriculas", "calificaciones"];
+const TIMEOUT_MS = 8000;
+const RECURSOS = new Set([
+    "programas",
+    "aprendices",
+    "instructores",
+    "cursos",
+    "matriculas",
+    "calificaciones",
+]);
+
+const MENSAJES_HTTP = {
+    400: "La solicitud contiene datos inválidos.",
+    404: "No se encontró el recurso o registro solicitado.",
+    409: "Existe un conflicto con los datos actuales del servidor.",
+    500: "Ocurrió un error interno en el servidor.",
+    503: "El servidor no está disponible en este momento.",
+};
 
 /* ============================================================================
- * MÓDULO 2: FUNCIÓN BASE DE PETICIONES (FETCH + ASYNC/AWAIT + TRY/CATCH)
+ * MÓDULO 2: VALIDACIÓN DE ENTRADA Y NÚCLEO FETCH (ASYNC/AWAIT + TRY/CATCH)
  * ============================================================================ */
 
+/** Construye una ruta segura validando el recurso y, si aplica, el id. */
+function construirRuta(recurso, id = null) {
+    if (!RECURSOS.has(recurso)) return null;
+    if (id === null) return `/${recurso}`;
+    const idLimpio = String(id ?? "").trim();
+    return idLimpio ? `/${recurso}/${encodeURIComponent(idLimpio)}` : null;
+}
+
+/** Verifica que los datos enviados en POST/PUT correspondan a un objeto válido. */
+function esObjetoValido(datos) {
+    return typeof datos === "object" && datos !== null && !Array.isArray(datos);
+}
+
 /**
- * Envía una petición HTTP y devuelve { ok, status, data, descripcion }.
+ * Ejecuta una petición HTTP con tiempo límite y devuelve { ok, status, data, descripcion }.
  * @param {string} ruta
  * @param {RequestInit} [opciones]
  * @param {string} [mensajeExito]
  */
 async function peticion(ruta, opciones = {}, mensajeExito = "Solicitud completada.") {
+    const controlador = new AbortController();
+    const temporizador = setTimeout(() => controlador.abort(), TIMEOUT_MS);
+
+    const headers = { Accept: "application/json", ...(opciones.headers || {}) };
+    if (opciones.body) headers["Content-Type"] = "application/json";
+
     try {
         const res = await fetch(`${API_URL}${ruta}`, {
-            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
             ...opciones,
+            headers,
+            signal: controlador.signal,
         });
 
         const data = await res.json().catch(() => null);
 
         if (!res.ok) {
+            const errorServidor = data?.error && data.error !== "Not Found" ? data.error : "";
             return {
                 ok: false,
                 status: res.status,
                 data,
-                descripcion: data?.error || res.statusText || "Error en la solicitud.",
+                descripcion:
+                    errorServidor ||
+                    MENSAJES_HTTP[res.status] ||
+                    res.statusText ||
+                    "Error al procesar la solicitud.",
             };
         }
 
         return { ok: true, status: res.status, data, descripcion: mensajeExito };
-    } catch {
+    } catch (error) {
+        const esTimeout = error?.name === "AbortError";
         return {
             ok: false,
-            status: "Sin conexión",
+            status: esTimeout ? "Tiempo agotado" : "Sin conexión",
             data: null,
-            descripcion: "No se pudo conectar con el servidor local.",
+            descripcion: esTimeout
+                ? "El servidor tardó demasiado en responder."
+                : "No se pudo conectar con el servidor local.",
         };
+    } finally {
+        clearTimeout(temporizador);
     }
 }
 
@@ -55,7 +103,12 @@ async function peticion(ruta, opciones = {}, mensajeExito = "Solicitud completad
 
 /** GET /:recurso — Consulta todos los registros de una colección. */
 export async function obtenerTodos(recurso) {
-    const res = await peticion(`/${recurso}`);
+    const ruta = construirRuta(recurso);
+    if (!ruta) {
+        return { ok: false, status: 400, data: null, descripcion: MENSAJES_HTTP[400] };
+    }
+
+    const res = await peticion(ruta);
     if (res.ok && Array.isArray(res.data)) {
         const n = res.data.length;
         res.descripcion = `Se consultaron ${n} ${n === 1 ? "registro" : "registros"} correctamente.`;
@@ -65,8 +118,13 @@ export async function obtenerTodos(recurso) {
 
 /** POST /:recurso — Crea un nuevo registro en el servidor. */
 export function crearRegistro(recurso, datos) {
+    const ruta = construirRuta(recurso);
+    if (!ruta || !esObjetoValido(datos)) {
+        return Promise.resolve({ ok: false, status: 400, data: null, descripcion: MENSAJES_HTTP[400] });
+    }
+
     return peticion(
-        `/${recurso}`,
+        ruta,
         { method: "POST", body: JSON.stringify(datos) },
         "El nuevo registro se guardó correctamente en el servidor."
     );
@@ -74,8 +132,13 @@ export function crearRegistro(recurso, datos) {
 
 /** PUT /:recurso/:id — Actualiza un registro existente. */
 export function actualizarRegistro(recurso, id, datos) {
+    const ruta = construirRuta(recurso, id);
+    if (!ruta || !esObjetoValido(datos)) {
+        return Promise.resolve({ ok: false, status: 400, data: null, descripcion: MENSAJES_HTTP[400] });
+    }
+
     return peticion(
-        `/${recurso}/${encodeURIComponent(id)}`,
+        ruta,
         { method: "PUT", body: JSON.stringify(datos) },
         `El registro #${id} se actualizó correctamente.`
     );
@@ -83,8 +146,13 @@ export function actualizarRegistro(recurso, id, datos) {
 
 /** DELETE /:recurso/:id — Elimina un registro del servidor. */
 export function eliminarRegistro(recurso, id) {
+    const ruta = construirRuta(recurso, id);
+    if (!ruta) {
+        return Promise.resolve({ ok: false, status: 400, data: null, descripcion: MENSAJES_HTTP[400] });
+    }
+
     return peticion(
-        `/${recurso}/${encodeURIComponent(id)}`,
+        ruta,
         { method: "DELETE" },
         `El registro #${id} se eliminó correctamente.`
     );
@@ -92,7 +160,7 @@ export function eliminarRegistro(recurso, id) {
 
 /** GET paralelo — Carga el resumen de las 6 colecciones para el inicio. */
 export async function consultarResumenInicial() {
-    const lista = await Promise.all(RECURSOS.map(async (r) => [r, await obtenerTodos(r)]));
+    const lista = await Promise.all([...RECURSOS].map(async (r) => [r, await obtenerTodos(r)]));
     const colecciones = {};
     let primerError = null;
     let total = 0;
