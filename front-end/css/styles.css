@@ -68,7 +68,7 @@ body {
 }
 
 .sidebar {
-    width: 232px;
+    width: 220px;
     flex-shrink: 0;
     background: var(--surface);
     border-right: 1px solid var(--border);
@@ -81,7 +81,7 @@ body {
 }
 
 body.sidebar-collapsed .sidebar {
-    margin-left: -232px;
+    margin-left: -220px;
 }
 
 .brand {
@@ -178,7 +178,7 @@ body.sidebar-collapsed .sidebar {
 
 .app-container {
     width: 100%;
-    max-width: 1200px;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 24px 20px;
 }
@@ -350,14 +350,14 @@ body.sidebar-collapsed .sidebar {
 }
 
 .btn-sm {
-    padding: 6px 10px;
-    font-size: 0.82rem;
-    gap: 5px;
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    gap: 4px;
 }
 
 .btn-sm .icon {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
 }
 
 .toolbar {
@@ -427,7 +427,7 @@ table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 0.87rem;
+    font-size: 0.84rem;
 }
 
 thead {
@@ -436,7 +436,7 @@ thead {
 }
 
 th, td {
-    padding: 10px 9px;
+    padding: 9px 7px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
 }
@@ -455,7 +455,7 @@ tbody tr:hover {
 
 .actions-cell {
     display: flex;
-    gap: 8px;
+    gap: 5px;
 }
 
 /* Modal Crear / Editar */
@@ -702,6 +702,79 @@ tbody tr:hover {
     to {
         transform: scaleX(0);
     }
+}
+
+/* Alerta amigable no bloqueante (prueba controlada 404) */
+.friendly-alert {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    border-radius: var(--radius);
+    background: var(--error-bg);
+    border: 1px solid var(--error-border);
+    border-left: 4px solid var(--danger);
+    color: var(--error-text);
+    box-shadow: var(--shadow);
+}
+
+.friendly-alert-icon {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    color: var(--danger);
+}
+
+.friendly-alert-body p {
+    margin-top: 2px;
+    font-size: 0.9rem;
+}
+
+/* Indicadores de estado (PATCH) y resaltado de calificaciones < 3.0 */
+.btn-patch {
+    background-color: var(--active-bg);
+    color: var(--active-text);
+    border: 1px solid #cde8be;
+}
+
+.btn-patch:hover:not(:disabled) {
+    background-color: #d9efc9;
+}
+
+.estado-badge,
+.nota-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.estado-activo,
+.nota-aprobada {
+    background: var(--active-bg);
+    color: var(--active-text);
+}
+
+.estado-inactivo {
+    background: var(--secondary);
+    color: var(--text-muted);
+}
+
+.nota-baja {
+    background: var(--error-bg);
+    color: var(--error-text);
+    border: 1px solid var(--error-border);
+}
+
+tbody tr.row-nota-baja td {
+    background-color: #fff5f5;
+}
+
+tbody tr.row-nota-baja:hover td {
+    background-color: #feecec;
 }
 
 /* Responsividad móvil */
