@@ -17,7 +17,7 @@ import {
  * 1. CONFIGURACIÓN VISUAL DE LOS MÓDULOS Y ESTADO DE LA INTERFAZ
  * ============================================================================ */
 
-const TOAST_DURATION_MS = 10000;
+const TOAST_DURATION_MS = 3000;
 
 const state = {
     activeSection: "inicio",
@@ -224,7 +224,7 @@ const MODULES = {
 };
 
 /* ============================================================================
- * 2. NOTIFICACIONES EMERGENTES (DURACIÓN 10 SEGUNDOS)
+ * 2. NOTIFICACIONES EMERGENTES (DURACIÓN 3 SEGUNDOS)
  * ============================================================================ */
 
 function showToast(type, code, title, description) {

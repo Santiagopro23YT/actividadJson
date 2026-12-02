@@ -16,7 +16,7 @@ Aplicación web para administrar la información académica del SENA mediante pe
 - Panel tipo dashboard con conteo de registros por módulo y menú lateral adaptable.
 - Operaciones `GET`, `POST`, `PUT` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`.
 - Validaciones básicas de campos obligatorios, longitud y formato en formularios.
-- Mensajes emergentes con duración de 10 segundos que muestran el código HTTP de la respuesta (por ejemplo `(200)`, `(201)`, `(404)`) y la descripción de la acción realizada o del error.
+- Mensajes emergentes con duración de 3 segundos que muestran el código HTTP de la respuesta (por ejemplo `(200)`, `(201)`, `(404)`) y la descripción de la acción realizada o del error.
 
 ## Instalación y ejecución
 
