@@ -31,6 +31,8 @@ const state = {
     },
     filtered: [],
     editingId: null,
+    editingRecord: null,
+    busy: false,
 };
 
 const els = {
@@ -71,29 +73,56 @@ const els = {
 
 const PATTERNS = {
     codigo: {
-        regex: /^[A-Z0-9-]+$/,
-        message: "Usa solo letras, dígitos o guiones, sin espacios.",
+        regex: /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/,
+        message: "Usa letras o dígitos; los guiones solo pueden separar bloques (ej. ADSO-01).",
     },
     soloLetras: {
-        regex: /^\p{L}[\p{L}\p{M} '.-]*$/u,
-        message: "Usa solo letras, espacios, apóstrofos, puntos o guiones.",
-    },
-    titulo: {
-        regex: /^[\p{L}0-9][\p{L}\p{M}0-9 .,'()-]*$/u,
-        message: "Debe iniciar con letra o número y no usar símbolos extraños.",
+        regex: /^\p{L}[\p{L}\p{M}]*(?:(?: |'|-|\. )\p{L}[\p{L}\p{M}]*)*\.?$/u,
+        message: "Usa solo letras y separadores válidos (sin signos repetidos ni números).",
     },
     documento: {
-        regex: /^\d{5,12}$/,
-        message: "Usa entre 5 y 12 dígitos numéricos, sin puntos ni espacios.",
+        regex: /^(?!0+$)\d{5,12}$/,
+        message: "Usa entre 5 y 12 dígitos numéricos válidos, sin puntos ni todos en cero.",
     },
     telefono: {
-        regex: /^\d{7,10}$/,
-        message: "Usa entre 7 y 10 dígitos numéricos, sin espacios ni guiones.",
+        regex: /^(?!0+$)\d{7,10}$/,
+        message: "Usa entre 7 y 10 dígitos numéricos válidos, sin espacios ni todos en cero.",
     },
     correo: {
-        regex: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+        regex: /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i,
         message: "Ingresa un correo electrónico válido (ej. usuario@dominio.com).",
     },
+};
+
+const DEPENDENCIES = {
+    aprendices: [
+        {
+            collection: "matriculas",
+            field: "aprendizId",
+            message: (n) => `No se puede eliminar el aprendiz porque tiene ${n} ${n === 1 ? "matrícula" : "matrículas"}.`,
+        },
+    ],
+    instructores: [
+        {
+            collection: "cursos",
+            field: "instructorId",
+            message: (n) => `El instructor está asignado a ${n} ${n === 1 ? "curso" : "cursos"}. Reasigna o elimina primero.`,
+        },
+    ],
+    cursos: [
+        {
+            collection: "matriculas",
+            field: "cursoId",
+            message: (n) => `El curso tiene ${n} ${n === 1 ? "matrícula asociada" : "matrículas asociadas"}. Elimínalas primero.`,
+        },
+    ],
+    matriculas: [
+        {
+            collection: "calificaciones",
+            field: "matriculaId",
+            message: () => "La matrícula tiene una calificación asociada. Elimina la calificación primero.",
+        },
+    ],
 };
 
 const MODULES = {
@@ -124,7 +153,7 @@ const MODULES = {
                 required: true,
                 minLength: 3,
                 maxLength: 120,
-                pattern: PATTERNS.titulo,
+                textType: "titulo",
                 placeholder: "Ej. Análisis y Desarrollo de Software",
             },
             {
@@ -211,6 +240,7 @@ const MODULES = {
                 label: "Fecha de nacimiento",
                 type: "date",
                 minDate: "1920-01-01",
+                minAgeYears: 14,
                 noFutureDate: true,
             },
             {
@@ -307,7 +337,7 @@ const MODULES = {
                 required: true,
                 minLength: 3,
                 maxLength: 100,
-                pattern: PATTERNS.titulo,
+                textType: "titulo",
                 placeholder: "Ej. Fundamentos de Java",
             },
             {
@@ -333,6 +363,7 @@ const MODULES = {
                 label: "Descripción",
                 type: "textarea",
                 maxLength: 300,
+                textType: "libre",
                 fullWidth: true,
                 placeholder: "Resumen del contenido del curso",
             },
@@ -399,6 +430,7 @@ const MODULES = {
                 label: "Matrícula *",
                 type: "select",
                 required: true,
+                fixedOnEdit: true,
                 relation: "matriculas",
                 optionLabel: (item) =>
                     `${resolveRelationLabel("aprendices", item.aprendizId)} — ${resolveRelationLabel("cursos", item.cursoId)}`,
@@ -429,6 +461,7 @@ const MODULES = {
                 label: "Observación",
                 type: "textarea",
                 maxLength: 300,
+                textType: "libre",
                 fullWidth: true,
                 placeholder: "Ej. Excelente desempeño",
             },
@@ -587,6 +620,8 @@ function renderTable() {
 
     if (state.filtered.length === 0) {
         els.table.classList.add("hidden");
+        els.tableHead.innerHTML = "";
+        els.tableBody.innerHTML = "";
         els.emptyState.classList.remove("hidden");
         return;
     }
@@ -636,6 +671,7 @@ function openModal(item = null) {
     if (!mod) return;
 
     state.editingId = item ? getRecordId(item) : null;
+    state.editingRecord = item ? { ...item } : null;
     els.modalTitle.textContent = item ? `Editar ${mod.singular}` : `Nuevo ${mod.singular}`;
 
     els.formFields.innerHTML = mod.fields
@@ -661,8 +697,11 @@ function openModal(item = null) {
                     ? `<option value="">${escapeHtml(field.emptyOption)}</option>`
                     : "";
 
+                const isLocked = Boolean(item && field.fixedOnEdit);
                 controlHtml = `
-                    <select id="${idAttr}" name="${field.name}" ${field.required ? "required" : ""}>
+                    <select id="${idAttr}" name="${field.name}" ${field.required ? "required" : ""} ${
+                        isLocked ? "disabled" : ""
+                    }>
                         ${firstOpt}
                         ${options
                             .map(
@@ -720,6 +759,7 @@ function closeModal() {
     els.modalBackdrop.setAttribute("aria-hidden", "true");
     els.form.reset();
     state.editingId = null;
+    state.editingRecord = null;
 }
 
 /* ============================================================================
@@ -761,6 +801,32 @@ function setFieldError(fieldName, message = "") {
     }
 }
 
+function validateTituloText(value) {
+    if (!/^[\p{L}\p{M}0-9 .,'()-]+$/u.test(value)) {
+        return "Debe usar solo letras, números, espacios o puntuación básica.";
+    }
+    if (!/^[\p{L}0-9]/u.test(value) || /[-']$/.test(value)) {
+        return "Debe iniciar con letra o número y no terminar en guion o apóstrofo.";
+    }
+    if (/([.,'-])\1|[.,'-]{2,}/.test(value)) {
+        return "No repitas signos de puntuación consecutivos.";
+    }
+    if ((value.match(/\p{L}/gu) || []).length < 2) {
+        return "Debe incluir al menos dos letras (no puede ser solo números).";
+    }
+    return "";
+}
+
+function validateFreeText(value) {
+    if (/[<>]/.test(value)) {
+        return "No se permiten los caracteres < o >.";
+    }
+    if (!/[\p{L}0-9]/u.test(value)) {
+        return "Ingresa un texto válido con letras o números.";
+    }
+    return "";
+}
+
 function validateSingleField(field, rawValue) {
     const value = normalizeFieldValue(field, rawValue);
 
@@ -799,17 +865,35 @@ function validateSingleField(field, rawValue) {
         };
     }
 
+    if (field.textType === "titulo") {
+        const errTitulo = validateTituloText(value);
+        if (errTitulo) return { error: errTitulo, parsed: value };
+    }
+
+    if (field.textType === "libre") {
+        const errLibre = validateFreeText(value);
+        if (errLibre) return { error: errLibre, parsed: value };
+    }
+
     if (field.pattern && !field.pattern.regex.test(value)) {
         return { error: field.pattern.message, parsed: value };
     }
 
     if (field.type === "number") {
-        const num = Number(value);
+        const normalizedNum = value.replace(",", ".");
+        const numericPattern = field.integer ? /^\d+$/ : /^\d+(?:\.\d{1,2})?$/;
+        if (!numericPattern.test(normalizedNum)) {
+            return {
+                error: field.integer
+                    ? "Ingresa únicamente dígitos enteros positivos."
+                    : "Ingresa un número válido con máximo 2 decimales (sin notación científica).",
+                parsed: value,
+            };
+        }
+
+        const num = Number(normalizedNum);
         if (Number.isNaN(num)) {
             return { error: "Ingresa un número válido.", parsed: value };
-        }
-        if (field.integer && !Number.isInteger(num)) {
-            return { error: "Ingresa un número entero sin decimales.", parsed: value };
         }
         if ((field.min !== undefined && num < field.min) || (field.max !== undefined && num > field.max)) {
             return {
@@ -834,6 +918,14 @@ function validateSingleField(field, rawValue) {
         const today = new Date().toISOString().slice(0, 10);
         if (field.noFutureDate && value > today) {
             return { error: "La fecha no puede ser futura.", parsed: value };
+        }
+        if (field.minAgeYears) {
+            const limitDate = new Date();
+            limitDate.setFullYear(limitDate.getFullYear() - field.minAgeYears);
+            const maxBirthDate = limitDate.toISOString().slice(0, 10);
+            if (value > maxBirthDate) {
+                return { error: `Debe tener al menos ${field.minAgeYears} años de edad.`, parsed: value };
+            }
         }
         return { error: "", parsed: value };
     }
@@ -873,9 +965,19 @@ function validateForm(mod) {
 
     for (const field of mod.fields) {
         const input = els.form.elements.namedItem(field.name);
-        const { error, parsed } = validateSingleField(field, input ? input.value : "");
+        const isLocked = Boolean(state.editingId && field.fixedOnEdit);
+        const rawInput = isLocked ? state.editingRecord?.[field.name] ?? "" : input ? input.value : "";
 
-        if (input && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
+        if (!isLocked && input instanceof HTMLInputElement && input.validity?.badInput) {
+            hasErrors = true;
+            setFieldError(field.name, "Ingresa un número o fecha válida.");
+            if (!firstInvalidInput) firstInvalidInput = input;
+            continue;
+        }
+
+        const { error, parsed } = validateSingleField(field, rawInput);
+
+        if (input && !isLocked && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
             input.value = parsed;
         }
 
@@ -959,8 +1061,57 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
     }
 }
 
+async function syncLiveReferencesAndCheckDuplicates(mod, payload, editingId) {
+    const keys = [mod.key, ...(mod.deps || [])];
+    const responses = await Promise.all(keys.map(async (k) => [k, await obtenerTodos(k)]));
+
+    for (const [k, res] of responses) {
+        if (!res.ok || !Array.isArray(res.data)) {
+            return {
+                ok: false,
+                status: res.status,
+                title: "No se pudo verificar los datos",
+                message: res.descripcion,
+            };
+        }
+        state.records[k] = res.data;
+    }
+
+    for (const field of mod.fields) {
+        if (field.relation && payload[field.name]) {
+            const exists = (state.records[field.relation] || []).some(
+                (rel) => String(getRecordId(rel)) === String(payload[field.name])
+            );
+            if (!exists) {
+                setFieldError(field.name, "El registro seleccionado ya no está disponible en el servidor.");
+                return {
+                    ok: false,
+                    status: "Validación",
+                    title: "Referencia no disponible",
+                    message: "El registro relacionado ya fue eliminado o no existe.",
+                };
+            }
+        }
+    }
+
+    const duplicates = checkUniqueConstraints(mod, payload, editingId);
+    if (duplicates.length) {
+        for (const dup of duplicates) setFieldError(dup.field, dup.message);
+        els.form.elements.namedItem(duplicates[0].field)?.focus();
+        return {
+            ok: false,
+            status: "Validación",
+            title: "Registro duplicado",
+            message: duplicates[0].message,
+        };
+    }
+
+    return { ok: true };
+}
+
 async function handleSaveRecord(event) {
     event.preventDefault();
+    if (state.busy) return;
     const mod = MODULES[state.activeSection];
     if (!mod) return;
 
@@ -977,9 +1128,16 @@ async function handleSaveRecord(event) {
 
     const editingId = state.editingId;
     const isEdit = Boolean(editingId);
+    state.busy = true;
     els.btnSave.disabled = true;
 
     try {
+        const integrity = await syncLiveReferencesAndCheckDuplicates(mod, payload, editingId);
+        if (!integrity.ok) {
+            showToast("error", integrity.status, integrity.title, integrity.message);
+            return;
+        }
+
         const res = isEdit
             ? await actualizarRegistro(mod.key, editingId, { id: editingId, ...payload })
             : await crearRegistro(mod.key, payload);
@@ -1004,30 +1162,51 @@ async function handleSaveRecord(event) {
 
         await handleLoadModule(mod.key, false);
     } finally {
+        state.busy = false;
         els.btnSave.disabled = false;
     }
 }
 
 async function handleDeleteRecord(id) {
+    if (state.busy) return;
     const mod = MODULES[state.activeSection];
     if (!mod) return;
 
     if (!confirm(`¿Seguro que deseas eliminar este ${mod.singular.toLowerCase()}?`)) return;
 
-    const res = await eliminarRegistro(mod.key, id);
+    state.busy = true;
+    try {
+        const depRules = DEPENDENCIES[mod.key] || [];
+        for (const rule of depRules) {
+            const depRes = await obtenerTodos(rule.collection);
+            if (!depRes.ok || !Array.isArray(depRes.data)) {
+                showToast("error", depRes.status, "No se pudo verificar dependencias", depRes.descripcion);
+                return;
+            }
+            const count = depRes.data.filter((r) => String(r[rule.field]) === String(id)).length;
+            if (count > 0) {
+                showToast("error", "Validación", "Eliminación bloqueada", rule.message(count));
+                return;
+            }
+        }
 
-    if (!res.ok) {
-        showToast(
-            "error",
-            res.status,
-            `No se pudo eliminar el ${mod.singular.toLowerCase()}`,
-            res.descripcion
-        );
-        return;
+        const res = await eliminarRegistro(mod.key, id);
+
+        if (!res.ok) {
+            showToast(
+                "error",
+                res.status,
+                `No se pudo eliminar el ${mod.singular.toLowerCase()}`,
+                res.descripcion
+            );
+            return;
+        }
+
+        showToast("success", res.status, `${mod.singular} eliminado`, res.descripcion);
+        await handleLoadModule(mod.key, false);
+    } finally {
+        state.busy = false;
     }
-
-    showToast("success", res.status, `${mod.singular} eliminado`, res.descripcion);
-    await handleLoadModule(mod.key, false);
 }
 
 /* ============================================================================
@@ -1106,6 +1285,11 @@ function validateFieldEvent(target, normalizeControl = false) {
 
     const field = mod.fields.find((f) => f.name === target.getAttribute("name"));
     if (!field) return;
+
+    if (target instanceof HTMLInputElement && target.validity?.badInput) {
+        setFieldError(field.name, "Ingresa un número o fecha válida.");
+        return;
+    }
 
     const { error, parsed } = validateSingleField(field, target.value);
     if (normalizeControl && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
