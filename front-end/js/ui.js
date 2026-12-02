@@ -69,6 +69,33 @@ const els = {
     toastContainer: document.getElementById("toast-container"),
 };
 
+const PATTERNS = {
+    codigo: {
+        regex: /^[A-Z0-9-]+$/,
+        message: "Usa solo letras, dígitos o guiones, sin espacios.",
+    },
+    soloLetras: {
+        regex: /^\p{L}[\p{L}\p{M} '.-]*$/u,
+        message: "Usa solo letras, espacios, apóstrofos, puntos o guiones.",
+    },
+    titulo: {
+        regex: /^[\p{L}0-9][\p{L}\p{M}0-9 .,'()-]*$/u,
+        message: "Debe iniciar con letra o número y no usar símbolos extraños.",
+    },
+    documento: {
+        regex: /^\d{5,12}$/,
+        message: "Usa entre 5 y 12 dígitos numéricos, sin puntos ni espacios.",
+    },
+    telefono: {
+        regex: /^\d{7,10}$/,
+        message: "Usa entre 7 y 10 dígitos numéricos, sin espacios ni guiones.",
+    },
+    correo: {
+        regex: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+        message: "Ingresa un correo electrónico válido (ej. usuario@dominio.com).",
+    },
+};
+
 const MODULES = {
     programas: {
         key: "programas",
@@ -76,10 +103,30 @@ const MODULES = {
         singular: "Programa",
         description: "Programas de formación",
         icon: "graduation-cap.png",
+        uniqueFields: [{ fields: ["codigo"], message: "Ya existe un programa con este código." }],
         columns: ["id", "codigo", "nombre", "nivel", "duracion", "estado"],
         fields: [
-            { name: "codigo", label: "Código *", type: "text", required: true, placeholder: "Ej. ADSO" },
-            { name: "nombre", label: "Nombre *", type: "text", required: true, placeholder: "Ej. Análisis y Desarrollo de Software" },
+            {
+                name: "codigo",
+                label: "Código *",
+                type: "text",
+                required: true,
+                uppercase: true,
+                minLength: 2,
+                maxLength: 20,
+                pattern: PATTERNS.codigo,
+                placeholder: "Ej. ADSO",
+            },
+            {
+                name: "nombre",
+                label: "Nombre *",
+                type: "text",
+                required: true,
+                minLength: 3,
+                maxLength: 120,
+                pattern: PATTERNS.titulo,
+                placeholder: "Ej. Análisis y Desarrollo de Software",
+            },
             {
                 name: "nivel",
                 label: "Nivel *",
@@ -87,7 +134,15 @@ const MODULES = {
                 required: true,
                 options: ["Tecnólogo", "Técnico", "Operario", "Curso Corto"],
             },
-            { name: "duracion", label: "Duración (meses)", type: "number", min: 1, max: 60, placeholder: "Ej. 24" },
+            {
+                name: "duracion",
+                label: "Duración (meses)",
+                type: "number",
+                integer: true,
+                min: 1,
+                max: 60,
+                placeholder: "Ej. 24",
+            },
             { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
@@ -98,15 +153,75 @@ const MODULES = {
         singular: "Aprendiz",
         description: "Gestión de aprendices",
         icon: "users-round.png",
+        uniqueFields: [
+            { fields: ["documento"], message: "Ya existe un aprendiz con este número de documento." },
+            { fields: ["correo"], message: "Ya existe un aprendiz con este correo electrónico." },
+        ],
         columns: ["id", "documento", "nombres", "apellidos", "correo", "telefono", "ciudad", "estado"],
         fields: [
-            { name: "documento", label: "Documento *", type: "text", required: true, placeholder: "Ej. 1001234567" },
-            { name: "nombres", label: "Nombres *", type: "text", required: true, placeholder: "Ej. Juan David" },
-            { name: "apellidos", label: "Apellidos *", type: "text", required: true, placeholder: "Ej. Pérez López" },
-            { name: "correo", label: "Correo electrónico *", type: "email", required: true, placeholder: "juan.perez@example.com" },
-            { name: "telefono", label: "Teléfono", type: "tel", placeholder: "Ej. 3001234567" },
-            { name: "fechaNacimiento", label: "Fecha de nacimiento", type: "date" },
-            { name: "ciudad", label: "Ciudad", type: "text", placeholder: "Ej. Neiva" },
+            {
+                name: "documento",
+                label: "Documento *",
+                type: "text",
+                required: true,
+                maxLength: 12,
+                pattern: PATTERNS.documento,
+                placeholder: "Ej. 1001234567",
+            },
+            {
+                name: "nombres",
+                label: "Nombres *",
+                type: "text",
+                required: true,
+                minLength: 2,
+                maxLength: 60,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Juan David",
+            },
+            {
+                name: "apellidos",
+                label: "Apellidos *",
+                type: "text",
+                required: true,
+                minLength: 2,
+                maxLength: 60,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Pérez López",
+            },
+            {
+                name: "correo",
+                label: "Correo electrónico *",
+                type: "email",
+                required: true,
+                lowercase: true,
+                maxLength: 120,
+                pattern: PATTERNS.correo,
+                placeholder: "juan.perez@example.com",
+            },
+            {
+                name: "telefono",
+                label: "Teléfono",
+                type: "tel",
+                maxLength: 10,
+                pattern: PATTERNS.telefono,
+                placeholder: "Ej. 3001234567",
+            },
+            {
+                name: "fechaNacimiento",
+                label: "Fecha de nacimiento",
+                type: "date",
+                minDate: "1920-01-01",
+                noFutureDate: true,
+            },
+            {
+                name: "ciudad",
+                label: "Ciudad",
+                type: "text",
+                minLength: 2,
+                maxLength: 60,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Neiva",
+            },
             { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
@@ -117,13 +232,60 @@ const MODULES = {
         singular: "Instructor",
         description: "Equipo de instructores",
         icon: "presentation.png",
+        uniqueFields: [
+            { fields: ["documento"], message: "Ya existe un instructor con este número de documento." },
+            { fields: ["correo"], message: "Ya existe un instructor con este correo electrónico." },
+        ],
         columns: ["id", "documento", "nombres", "apellidos", "correo", "especialidad", "estado"],
         fields: [
-            { name: "documento", label: "Documento *", type: "text", required: true, placeholder: "Ej. 12345678" },
-            { name: "nombres", label: "Nombres *", type: "text", required: true, placeholder: "Ej. Carlos" },
-            { name: "apellidos", label: "Apellidos *", type: "text", required: true, placeholder: "Ej. Ramírez" },
-            { name: "correo", label: "Correo electrónico *", type: "email", required: true, placeholder: "carlos.ramirez@example.com" },
-            { name: "especialidad", label: "Especialidad", type: "text", placeholder: "Ej. Desarrollo de Software" },
+            {
+                name: "documento",
+                label: "Documento *",
+                type: "text",
+                required: true,
+                maxLength: 12,
+                pattern: PATTERNS.documento,
+                placeholder: "Ej. 12345678",
+            },
+            {
+                name: "nombres",
+                label: "Nombres *",
+                type: "text",
+                required: true,
+                minLength: 2,
+                maxLength: 60,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Carlos",
+            },
+            {
+                name: "apellidos",
+                label: "Apellidos *",
+                type: "text",
+                required: true,
+                minLength: 2,
+                maxLength: 60,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Ramírez",
+            },
+            {
+                name: "correo",
+                label: "Correo electrónico *",
+                type: "email",
+                required: true,
+                lowercase: true,
+                maxLength: 120,
+                pattern: PATTERNS.correo,
+                placeholder: "carlos.ramirez@example.com",
+            },
+            {
+                name: "especialidad",
+                label: "Especialidad",
+                type: "text",
+                minLength: 3,
+                maxLength: 80,
+                pattern: PATTERNS.soloLetras,
+                placeholder: "Ej. Desarrollo de Software",
+            },
             { name: "estado", label: "Estado", type: "select", options: ["Activo", "Inactivo"] },
         ],
     },
@@ -135,10 +297,28 @@ const MODULES = {
         description: "Oferta de cursos",
         icon: "book-open.png",
         deps: ["instructores"],
+        uniqueFields: [{ fields: ["nombre"], message: "Ya existe un curso con este nombre." }],
         columns: ["id", "nombre", "descripcion", "horas", "instructorId", "estado"],
         fields: [
-            { name: "nombre", label: "Nombre del curso *", type: "text", required: true, placeholder: "Ej. Fundamentos de Java" },
-            { name: "horas", label: "Horas", type: "number", min: 1, max: 500, placeholder: "Ej. 60" },
+            {
+                name: "nombre",
+                label: "Nombre del curso *",
+                type: "text",
+                required: true,
+                minLength: 3,
+                maxLength: 100,
+                pattern: PATTERNS.titulo,
+                placeholder: "Ej. Fundamentos de Java",
+            },
+            {
+                name: "horas",
+                label: "Horas",
+                type: "number",
+                integer: true,
+                min: 1,
+                max: 1000,
+                placeholder: "Ej. 60",
+            },
             {
                 name: "instructorId",
                 label: "Instructor",
@@ -148,7 +328,14 @@ const MODULES = {
                 emptyOption: "Sin instructor asignado",
             },
             { name: "estado", label: "Estado", type: "select", options: ["Disponible", "Finalizado"] },
-            { name: "descripcion", label: "Descripción", type: "textarea", fullWidth: true, placeholder: "Resumen del contenido del curso" },
+            {
+                name: "descripcion",
+                label: "Descripción",
+                type: "textarea",
+                maxLength: 300,
+                fullWidth: true,
+                placeholder: "Resumen del contenido del curso",
+            },
         ],
     },
 
@@ -159,6 +346,9 @@ const MODULES = {
         description: "Inscripciones a cursos",
         icon: "user-round.png",
         deps: ["aprendices", "cursos"],
+        uniqueFields: [
+            { fields: ["aprendizId", "cursoId"], message: "El aprendiz ya está matriculado en este curso." },
+        ],
         columns: ["id", "aprendizId", "cursoId", "fechaMatricula", "estado"],
         fields: [
             {
@@ -184,6 +374,8 @@ const MODULES = {
                 label: "Fecha de matrícula *",
                 type: "date",
                 required: true,
+                minDate: "2000-01-01",
+                noFutureDate: true,
                 defaultValue: () => new Date().toISOString().slice(0, 10),
             },
             { name: "estado", label: "Estado", type: "select", options: ["Matriculado", "Retirado"] },
@@ -197,6 +389,9 @@ const MODULES = {
         description: "Resultados académicos",
         icon: "clipboard-check.png",
         deps: ["matriculas", "aprendices", "cursos"],
+        uniqueFields: [
+            { fields: ["matriculaId"], message: "Esta matrícula ya tiene una calificación registrada." },
+        ],
         columns: ["id", "matriculaId", "nota", "observacion", "fecha"],
         fields: [
             {
@@ -210,15 +405,33 @@ const MODULES = {
                 emptyOption: "Selecciona una matrícula",
                 fullWidth: true,
             },
-            { name: "nota", label: "Nota (0.0 - 5.0) *", type: "number", step: "0.1", min: 0, max: 5, required: true, placeholder: "Ej. 4.5" },
+            {
+                name: "nota",
+                label: "Nota (0.0 - 5.0) *",
+                type: "number",
+                step: "0.1",
+                min: 0,
+                max: 5,
+                required: true,
+                placeholder: "Ej. 4.5",
+            },
             {
                 name: "fecha",
                 label: "Fecha *",
                 type: "date",
                 required: true,
+                minDate: "2000-01-01",
+                noFutureDate: true,
                 defaultValue: () => new Date().toISOString().slice(0, 10),
             },
-            { name: "observacion", label: "Observación", type: "textarea", fullWidth: true, placeholder: "Ej. Excelente desempeño" },
+            {
+                name: "observacion",
+                label: "Observación",
+                type: "textarea",
+                maxLength: 300,
+                fullWidth: true,
+                placeholder: "Ej. Excelente desempeño",
+            },
         ],
     },
 };
@@ -462,7 +675,8 @@ function openModal(item = null) {
                     </select>
                 `;
             } else if (field.type === "textarea") {
-                controlHtml = `<textarea id="${idAttr}" name="${field.name}" rows="3" placeholder="${escapeHtml(
+                const maxAttr = field.maxLength ? `maxlength="${field.maxLength}"` : "";
+                controlHtml = `<textarea id="${idAttr}" name="${field.name}" rows="3" ${maxAttr} placeholder="${escapeHtml(
                     field.placeholder || ""
                 )}">${escapeHtml(rawVal)}</textarea>`;
             } else {
@@ -470,6 +684,11 @@ function openModal(item = null) {
                     field.min !== undefined ? `min="${field.min}"` : "",
                     field.max !== undefined ? `max="${field.max}"` : "",
                     field.step !== undefined ? `step="${field.step}"` : "",
+                    field.minLength !== undefined ? `minlength="${field.minLength}"` : "",
+                    field.maxLength !== undefined ? `maxlength="${field.maxLength}"` : "",
+                    field.minDate !== undefined ? `min="${field.minDate}"` : "",
+                    field.noFutureDate ? `max="${new Date().toISOString().slice(0, 10)}"` : "",
+                    field.uppercase ? 'spellcheck="false" autocapitalize="characters"' : "",
                 ]
                     .filter(Boolean)
                     .join(" ");
@@ -504,54 +723,188 @@ function closeModal() {
 }
 
 /* ============================================================================
- * 4. VALIDACIÓN DE FORMULARIO Y CONEXIÓN CON LAS FUNCIONES DE app.js
+ * 4. VALIDACIÓN ESTRICTA DE FORMULARIO Y CONEXIÓN CON LAS FUNCIONES DE app.js
  * ============================================================================ */
 
-function validateForm(mod) {
-    const payload = {};
-    let isValid = true;
+function normalizeFieldValue(field, rawValue) {
+    let val = String(rawValue ?? "").trim();
+    if (field.type !== "textarea") {
+        val = val.replace(/\s+/g, " ");
+    }
+    if (field.uppercase) val = val.toUpperCase();
+    if (field.lowercase) val = val.toLowerCase();
+    return val;
+}
 
-    els.form.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
-    els.form.querySelectorAll(".field-invalid").forEach((el) => el.classList.remove("field-invalid"));
+function getValidSelectValues(field) {
+    if (field.relation) {
+        return (state.records[field.relation] || []).map((rel) => String(getRecordId(rel)));
+    }
+    return field.options || [];
+}
 
-    for (const field of mod.fields) {
-        const input = els.form.elements.namedItem(field.name);
-        const errorEl = els.form.querySelector(`[data-error-for="${field.name}"]`);
-        const rawValue = input ? String(input.value).trim() : "";
+function setFieldError(fieldName, message = "") {
+    const input = els.form.elements.namedItem(fieldName);
+    const errorEl = els.form.querySelector(`[data-error-for="${fieldName}"]`);
 
-        if (field.required && !rawValue) {
-            isValid = false;
-            input?.classList.add("field-invalid");
-            if (errorEl) errorEl.textContent = "Este campo es obligatorio.";
-            continue;
-        }
-
-        if (field.type === "email" && rawValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawValue)) {
-            isValid = false;
-            input?.classList.add("field-invalid");
-            if (errorEl) errorEl.textContent = "Ingresa un correo electrónico válido.";
-            continue;
-        }
-
-        if (field.type === "number" && rawValue !== "") {
-            const num = Number(rawValue);
-            if (
-                Number.isNaN(num) ||
-                (field.min !== undefined && num < field.min) ||
-                (field.max !== undefined && num > field.max)
-            ) {
-                isValid = false;
-                input?.classList.add("field-invalid");
-                if (errorEl) errorEl.textContent = `Ingresa un número válido (${field.min ?? 0} - ${field.max ?? "máx"}).`;
-                continue;
-            }
-            payload[field.name] = num;
+    if (input instanceof HTMLElement) {
+        if (message) {
+            input.classList.add("field-invalid");
+            input.setAttribute("aria-invalid", "true");
         } else {
-            payload[field.name] = rawValue;
+            input.classList.remove("field-invalid");
+            input.removeAttribute("aria-invalid");
+        }
+    }
+    if (errorEl) {
+        errorEl.textContent = message;
+    }
+}
+
+function validateSingleField(field, rawValue) {
+    const value = normalizeFieldValue(field, rawValue);
+
+    if (field.type === "select") {
+        if (!value) {
+            return {
+                error: field.required ? `Selecciona una opción para ${field.label.replace(" *", "").toLowerCase()}.` : "",
+                parsed: "",
+            };
+        }
+        const validOptions = getValidSelectValues(field);
+        if (!validOptions.includes(value)) {
+            return { error: "La opción seleccionada no es válida.", parsed: "" };
+        }
+        return { error: "", parsed: value };
+    }
+
+    if (!value) {
+        return {
+            error: field.required ? "Este campo es obligatorio." : "",
+            parsed: "",
+        };
+    }
+
+    if (field.minLength && value.length < field.minLength) {
+        return {
+            error: `Debe tener al menos ${field.minLength} caracteres.`,
+            parsed: value,
+        };
+    }
+
+    if (field.maxLength && value.length > field.maxLength) {
+        return {
+            error: `Usa como máximo ${field.maxLength} caracteres.`,
+            parsed: value,
+        };
+    }
+
+    if (field.pattern && !field.pattern.regex.test(value)) {
+        return { error: field.pattern.message, parsed: value };
+    }
+
+    if (field.type === "number") {
+        const num = Number(value);
+        if (Number.isNaN(num)) {
+            return { error: "Ingresa un número válido.", parsed: value };
+        }
+        if (field.integer && !Number.isInteger(num)) {
+            return { error: "Ingresa un número entero sin decimales.", parsed: value };
+        }
+        if ((field.min !== undefined && num < field.min) || (field.max !== undefined && num > field.max)) {
+            return {
+                error: `El valor debe estar entre ${field.min ?? 0} y ${field.max ?? "el máximo permitido"}.`,
+                parsed: value,
+            };
+        }
+        return { error: "", parsed: num };
+    }
+
+    if (field.type === "date") {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return { error: "Ingresa una fecha válida.", parsed: value };
+        }
+        const parsedDate = new Date(`${value}T00:00:00`);
+        if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== value) {
+            return { error: "La fecha ingresada no existe en el calendario.", parsed: value };
+        }
+        if (field.minDate && value < field.minDate) {
+            return { error: `La fecha no puede ser anterior a ${field.minDate}.`, parsed: value };
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        if (field.noFutureDate && value > today) {
+            return { error: "La fecha no puede ser futura.", parsed: value };
+        }
+        return { error: "", parsed: value };
+    }
+
+    return { error: "", parsed: value };
+}
+
+function checkUniqueConstraints(mod, payload, editingId) {
+    if (!mod.uniqueFields?.length) return [];
+
+    const existing = state.records[mod.key] || [];
+    const conflicts = [];
+
+    for (const rule of mod.uniqueFields) {
+        const allPresent = rule.fields.every((f) => String(payload[f] ?? "") !== "");
+        if (!allPresent) continue;
+
+        const isDuplicate = existing.some((item) => {
+            if (editingId && String(getRecordId(item)) === String(editingId)) return false;
+            return rule.fields.every(
+                (f) => String(item[f] ?? "").trim().toLowerCase() === String(payload[f] ?? "").trim().toLowerCase()
+            );
+        });
+
+        if (isDuplicate) {
+            conflicts.push({ field: rule.fields[rule.fields.length - 1], message: rule.message });
         }
     }
 
-    return { isValid, payload };
+    return conflicts;
+}
+
+function validateForm(mod) {
+    const payload = {};
+    let firstInvalidInput = null;
+    let hasErrors = false;
+
+    for (const field of mod.fields) {
+        const input = els.form.elements.namedItem(field.name);
+        const { error, parsed } = validateSingleField(field, input ? input.value : "");
+
+        if (input && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
+            input.value = parsed;
+        }
+
+        if (error) {
+            hasErrors = true;
+            setFieldError(field.name, error);
+            if (!firstInvalidInput && input instanceof HTMLElement) {
+                firstInvalidInput = input;
+            }
+        } else {
+            setFieldError(field.name, "");
+            payload[field.name] = parsed;
+        }
+    }
+
+    if (!hasErrors) {
+        const duplicates = checkUniqueConstraints(mod, payload, state.editingId);
+        for (const dup of duplicates) {
+            hasErrors = true;
+            setFieldError(dup.field, dup.message);
+            const input = els.form.elements.namedItem(dup.field);
+            if (!firstInvalidInput && input instanceof HTMLElement) {
+                firstInvalidInput = input;
+            }
+        }
+    }
+
+    firstInvalidInput?.focus();
+    return { isValid: !hasErrors, payload };
 }
 
 async function handleLoadDashboard(notifySuccess = false) {
@@ -747,6 +1100,28 @@ els.btnCancel.addEventListener("click", closeModal);
 els.modalBackdrop.addEventListener("click", (e) => {
     if (e.target === els.modalBackdrop) closeModal();
 });
+function validateFieldEvent(target, normalizeControl = false) {
+    const mod = MODULES[state.activeSection];
+    if (!mod || !(target instanceof HTMLElement) || !target.getAttribute("name")) return;
+
+    const field = mod.fields.find((f) => f.name === target.getAttribute("name"));
+    if (!field) return;
+
+    const { error, parsed } = validateSingleField(field, target.value);
+    if (normalizeControl && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
+        target.value = parsed;
+    }
+    setFieldError(field.name, error);
+}
+
+els.formFields.addEventListener("input", (e) => {
+    if (e.target instanceof HTMLElement && e.target.classList.contains("field-invalid")) {
+        validateFieldEvent(e.target, false);
+    }
+});
+els.formFields.addEventListener("change", (e) => validateFieldEvent(e.target, true));
+els.formFields.addEventListener("focusout", (e) => validateFieldEvent(e.target, true));
+
 els.searchInput.addEventListener("input", applyFilter);
 els.form.addEventListener("submit", handleSaveRecord);
 

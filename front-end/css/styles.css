@@ -556,8 +556,15 @@ tbody tr:hover {
     box-shadow: 0 0 0 3px rgb(38 117 0 / 15%);
 }
 
-.form-group .field-invalid {
+.form-group .field-invalid,
+.form-group [aria-invalid="true"] {
     border-color: var(--danger);
+}
+
+.form-group .field-invalid:focus,
+.form-group [aria-invalid="true"]:focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 15%);
 }
 
 .field-error {
