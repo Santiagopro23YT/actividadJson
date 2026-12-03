@@ -58,6 +58,17 @@
             </header>
 
             <main class="app-container">
+                <div id="friendly-alert" class="friendly-alert hidden" role="alert">
+                    <span class="icon friendly-alert-icon" style="--icon-url: url('../icons/circle-alert.png')" aria-hidden="true"></span>
+                    <div class="friendly-alert-body">
+                        <strong id="friendly-alert-title">Aviso</strong>
+                        <p id="friendly-alert-message"></p>
+                    </div>
+                    <button type="button" id="btn-close-friendly-alert" class="toast-close" aria-label="Cerrar alerta">
+                        <span class="icon" style="--icon-url: url('../icons/x.png')" aria-hidden="true"></span>
+                    </button>
+                </div>
+
                 <!-- Vista Dashboard (Inicio) -->
                 <section id="dashboard-view">
                     <div class="welcome-card">
@@ -65,10 +76,16 @@
                             <h1>Panel de Gestión Académica</h1>
                             <p class="subtitle">Administra programas, aprendices, instructores, cursos, matrículas y calificaciones.</p>
                         </div>
-                        <button type="button" id="btn-refresh-dashboard" class="btn btn-secondary">
-                            <span class="icon" style="--icon-url: url('../icons/layout-dashboard.png')" aria-hidden="true"></span>
-                            <span>Actualizar panel</span>
-                        </button>
+                        <div class="header-actions">
+                            <button type="button" id="btn-test-404" class="btn btn-secondary" title="Probar respuesta controlada 404 Not Found">
+                                <span class="icon" style="--icon-url: url('../icons/circle-alert.png')" aria-hidden="true"></span>
+                                <span>Probar 404</span>
+                            </button>
+                            <button type="button" id="btn-refresh-dashboard" class="btn btn-secondary">
+                                <span class="icon" style="--icon-url: url('../icons/layout-dashboard.png')" aria-hidden="true"></span>
+                                <span>Actualizar panel</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="dashboard-grid" class="dashboard-grid"></div>
