@@ -1,6 +1,6 @@
-# Evaluación funcional y pruebas (v1.0.0)
+# Evaluación funcional y pruebas (v1.0.1)
 
-Este documento concentra los resultados de auditoría, pruebas funcionales, pruebas de regresión y evidencias de ejecución del aplicativo **Gestión Académica SENA (v1.0.0)**.
+Este documento concentra los resultados de auditoría, pruebas funcionales, pruebas de regresión y evidencias de ejecución del aplicativo **Gestión Académica SENA (v1.0.1)**.
 
 ## Entorno y procedimiento de prueba
 
@@ -18,11 +18,11 @@ Este documento concentra los resultados de auditoría, pruebas funcionales, prue
 
 | Aspecto evaluado | Estado | Evidencia observada |
 |---|---|---|
-| CRUD y persistencia en los seis módulos (`db.json` aislado) | 🟢 Verde | `POST` (`201`), `GET` (`200`), `PUT` (`200`), `PATCH` (`200`), `DELETE` (`200`) y prueba `404` ejecutados (`109` peticiones HTTP); persistencia verificada vía API (`duracion: 27`, `estado: "Inactivo"`, `nota: 3.75`) y limpieza final a `0` registros en las 6 colecciones. |
-| Validaciones instantáneas e integridad referencial | 🟢 Verde | Errores inmediatos al escribir (`AD--1`, `Juan123`), límite de hasta 2 decimales en notas, `aria-describedby` enlazado a cada mensaje de error y bloqueo de eliminación con registros dependientes (`aprendizDeleteBlockedCount: 1`). |
+| CRUD y persistencia en los seis módulos (`db.json` aislado) | 🟢 Verde | `POST` (`201`), `GET` (`200`), `PUT` (`200`), `PATCH` (`200`), `DELETE` (`200`) y prueba `404` ejecutados (`127` peticiones HTTP en la regresión `v1.0.1`); sincronización automática al navegar (`dashboardAutoUpdated: "1 registro"`) y limpieza final a `0` registros en las 6 colecciones. |
+| Validaciones instantáneas e integridad referencial | 🟢 Verde | Errores inmediatos en lenguaje claro al escribir (`AD--1`, `Juan123`), límite de hasta 2 decimales en notas, `aria-describedby` enlazado a cada mensaje de error y bloqueo de eliminación con registros dependientes. |
 | Cola de notificaciones (prioridad, brevedad y reducción de `GET`) | 🟢 Verde | Contenedor en esquina inferior derecha (`312 px`); sin avisos innecesarios al navegar entre módulos (`toastCountAfterNavOnly: 0`); errores priorizados sin interrumpir éxitos activos, mensajes claros sin redundancia y limpieza al cambiar de sección. |
 | Precisión decimal en calificaciones | 🟢 Verde | Notas con 2 decimales (`2.95`, `3.75`) conservan exactitud visual y el resaltado `< 3.0` aplica correctamente sobre `2.95` sin redondeo engañoso a `3.0`. |
-| Accesibilidad, teclado y responsividad móvil | 🟢 Verde | Enlace `.skip-link`, `aria-current="page"`, `role="switch"`, modales personalizados sin `window.confirm`/`window.alert`, cierre con `Escape` (modal, confirmación de cambios sin guardar y menú móvil) y vista `390×844` sin desbordamiento horizontal (`scrollWidth: 390`, `clientWidth: 390`). |
+| Accesibilidad, teclado y responsividad móvil | 🟢 Verde | Enlace `.skip-link`, `aria-current="page"`, `role="switch"`, modales personalizados sin `window.confirm`/`window.alert`, cierre con `Escape` (modal, confirmación de cambios sin guardar y menú móvil), sin botones redundantes (`removedButtons` en `0`) y vista `390×844` sin desbordamiento horizontal (`scrollWidth: 390`, `clientWidth: 390`). |
 
 ## Validación y corrección de hallazgos de auditoría
 
