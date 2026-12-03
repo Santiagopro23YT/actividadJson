@@ -2,6 +2,16 @@
 
 Los cambios se agrupan por versión y fecha de desarrollo en el repositorio.
 
+## Versión 1.0.0 — 2026-12-02
+
+Versión estable del aplicativo MVP independiente de gestión académica conectado a JSON Server en `http://localhost:3000`.
+
+### Correcciones y verificación final
+
+- **Cola de notificaciones sin interrupción ni redundancia:** Se corrigió la cola en `front-end/js/ui.js` para que un error entrante se priorice en la cola sin interrumpir anticipadamente un aviso de éxito visible, se eliminó texto redundante y referencias a `#id` internos en los mensajes emergentes, y se descartaron notificaciones pendientes o respuestas tardías de módulos anteriores al cambiar de sección.
+- **Precisión decimal en calificaciones:** Se preservó la presentación de hasta 2 decimales (`2.95`, `3.75`) en la tabla de `Calificaciones` y se ajustó `step="0.01"` en el campo numérico para alinear entrada, validación y resaltado `< 3.0`.
+- **Verificación integral aprobada:** Se ejecutaron pruebas funcionales y de regresión en los seis módulos sobre un `db.json` aislado (CRUD completo, `PATCH`, `404`, validaciones instantáneas, persistencia, accesibilidad y responsividad móvil).
+
 ## Versión 0.1.0 (MVP) — 2026-12-02
 
 Primera versión mínima viable (MVP) del aplicativo de gestión académica conectada a JSON Server en `http://localhost:3000`.
