@@ -9,8 +9,10 @@ import {
     obtenerTodos,
     crearRegistro,
     actualizarRegistro,
+    parchearRegistro,
     eliminarRegistro,
     consultarResumenInicial,
+    consultarRecursoInexistente,
 } from "./app.js";
 
 /* ============================================================================
@@ -45,6 +47,11 @@ const els = {
     dashboardView: document.getElementById("dashboard-view"),
     dashboardGrid: document.getElementById("dashboard-grid"),
     btnRefreshDashboard: document.getElementById("btn-refresh-dashboard"),
+    btnTest404: document.getElementById("btn-test-404"),
+    friendlyAlert: document.getElementById("friendly-alert"),
+    friendlyAlertTitle: document.getElementById("friendly-alert-title"),
+    friendlyAlertMessage: document.getElementById("friendly-alert-message"),
+    btnCloseFriendlyAlert: document.getElementById("btn-close-friendly-alert"),
 
     crudView: document.getElementById("crud-view"),
     moduleTitle: document.getElementById("module-title"),
@@ -641,15 +648,38 @@ function renderTable() {
     els.tableBody.innerHTML = state.filtered
         .map((item) => {
             const id = getRecordId(item);
+            const esNotaBaja = mod.key === "calificaciones" && Number(item.nota) < 3.0;
             const cells = columns
-                .map((col) => `<td>${escapeHtml(formatCellValue(col, item))}</td>`)
+                .map((col) => {
+                    const text = formatCellValue(col, item);
+                    if (mod.key === "calificaciones" && col === "nota") {
+                        const cls = esNotaBaja ? "nota-baja" : "nota-aprobada";
+                        return `<td><span class="nota-badge ${cls}">${escapeHtml(text)}</span></td>`;
+                    }
+                    if (mod.key === "aprendices" && col === "estado") {
+                        const cls = item.estado === "Inactivo" ? "estado-inactivo" : "estado-activo";
+                        return `<td><span class="estado-badge ${cls}">${escapeHtml(text)}</span></td>`;
+                    }
+                    return `<td>${escapeHtml(text)}</td>`;
+                })
                 .join("");
 
+            const toggleBtn =
+                mod.key === "aprendices"
+                    ? `<button type="button" class="btn btn-patch btn-sm" data-action="toggle-estado" data-id="${escapeHtml(
+                          id
+                      )}" title="Alternar estado (PATCH)">
+                            <span class="icon" style="--icon-url: url('../icons/settings.png')" aria-hidden="true"></span>
+                            <span>${item.estado === "Inactivo" ? "Activar" : "Desactivar"}</span>
+                       </button>`
+                    : "";
+
             return `
-                <tr>
+                <tr class="${esNotaBaja ? "row-nota-baja" : ""}">
                     ${cells}
                     <td>
                         <div class="actions-cell">
+                            ${toggleBtn}
                             <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${escapeHtml(id)}">
                                 <span class="icon" style="--icon-url: url('../icons/pencil.png')" aria-hidden="true"></span>
                                 <span>Editar</span>
@@ -1167,6 +1197,53 @@ async function handleSaveRecord(event) {
     }
 }
 
+async function handleToggleEstado(id) {
+    if (state.busy) return;
+    const item = (state.records.aprendices || []).find((a) => String(getRecordId(a)) === String(id));
+    if (!item) return;
+
+    const nuevoEstado = item.estado === "Inactivo" ? "Activo" : "Inactivo";
+    state.busy = true;
+    try {
+        const res = await parchearRegistro("aprendices", id, { estado: nuevoEstado });
+        if (!res.ok) {
+            showToast("error", res.status, "No se pudo cambiar el estado", res.descripcion);
+            return;
+        }
+        showToast(
+            "success",
+            res.status,
+            "Estado actualizado",
+            `El aprendiz cambió a ${nuevoEstado} correctamente.`
+        );
+        await handleLoadModule("aprendices", false);
+    } finally {
+        state.busy = false;
+    }
+}
+
+function showFriendlyAlert(title, message) {
+    els.friendlyAlertTitle.textContent = title;
+    els.friendlyAlertMessage.textContent = message;
+    els.friendlyAlert.classList.remove("hidden");
+}
+
+function hideFriendlyAlert() {
+    els.friendlyAlert.classList.add("hidden");
+}
+
+async function handleTest404() {
+    const res = await consultarRecursoInexistente();
+    if (!res.ok) {
+        const titulo = res.status === 404 ? "404 Not Found — Recurso no encontrado" : `Error (${res.status})`;
+        showFriendlyAlert(
+            titulo,
+            `${res.descripcion} La prueba controlada finalizó sin bloquear el aplicativo.`
+        );
+        showToast("error", res.status, "Recurso no encontrado", res.descripcion);
+    }
+}
+
 async function handleDeleteRecord(id) {
     if (state.busy) return;
     const mod = MODULES[state.activeSection];
@@ -1272,6 +1349,8 @@ els.dashboardGrid.addEventListener("click", (e) => {
 });
 
 els.btnRefreshDashboard.addEventListener("click", () => handleLoadDashboard(true));
+els.btnTest404.addEventListener("click", handleTest404);
+els.btnCloseFriendlyAlert.addEventListener("click", hideFriendlyAlert);
 els.btnRefresh.addEventListener("click", () => handleLoadModule(state.activeSection, true));
 els.btnNew.addEventListener("click", () => openModal());
 els.btnCloseModal.addEventListener("click", closeModal);
@@ -1295,14 +1374,25 @@ function validateFieldEvent(target, normalizeControl = false) {
     if (normalizeControl && field.type !== "select" && field.type !== "number" && typeof parsed === "string") {
         target.value = parsed;
     }
-    setFieldError(field.name, error);
+
+    if (error) {
+        setFieldError(field.name, error);
+        return;
+    }
+
+    // Validación instantánea de duplicados en vivo
+    const partialPayload = {};
+    for (const f of mod.fields) {
+        const ctrl = els.form.elements.namedItem(f.name);
+        partialPayload[f.name] = f.name === field.name ? parsed : normalizeFieldValue(f, ctrl ? ctrl.value : "");
+    }
+    const dup = checkUniqueConstraints(mod, partialPayload, state.editingId).find(
+        (d) => d.field === field.name || (mod.uniqueFields || []).some((u) => u.fields.includes(field.name) && d.field === u.fields[u.fields.length - 1])
+    );
+    setFieldError(field.name, dup ? dup.message : "");
 }
 
-els.formFields.addEventListener("input", (e) => {
-    if (e.target instanceof HTMLElement && e.target.classList.contains("field-invalid")) {
-        validateFieldEvent(e.target, false);
-    }
-});
+els.formFields.addEventListener("input", (e) => validateFieldEvent(e.target, false));
 els.formFields.addEventListener("change", (e) => validateFieldEvent(e.target, true));
 els.formFields.addEventListener("focusout", (e) => validateFieldEvent(e.target, true));
 
@@ -1316,7 +1406,9 @@ els.tableBody.addEventListener("click", (e) => {
     const { action, id } = btn.dataset;
     const currentList = state.records[state.activeSection] || [];
 
-    if (action === "edit") {
+    if (action === "toggle-estado") {
+        handleToggleEstado(id);
+    } else if (action === "edit") {
         const item = currentList.find((r) => String(getRecordId(r)) === String(id));
         if (item) openModal(item);
     } else if (action === "delete") {

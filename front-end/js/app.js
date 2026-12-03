@@ -1,6 +1,6 @@
 /**
  * Cliente HTTP para la API REST (http://localhost:3000).
- * Centraliza las peticiones GET, POST, PUT y DELETE hacia JSON Server,
+ * Centraliza las peticiones GET, POST, PUT, PATCH y DELETE hacia JSON Server,
  * con control de tiempo de espera, validación de parámetros y respuestas uniformes.
  */
 
@@ -98,7 +98,7 @@ async function peticion(ruta, opciones = {}, mensajeExito = "Solicitud completad
 }
 
 /* ============================================================================
- * MÓDULO 3: MÉTODOS CRUD (GET, POST, PUT, DELETE)
+ * MÓDULO 3: MÉTODOS CRUD (GET, POST, PUT, PATCH, DELETE)
  * ============================================================================ */
 
 /** GET /:recurso — Consulta todos los registros de una colección. */
@@ -142,6 +142,25 @@ export function actualizarRegistro(recurso, id, datos) {
         { method: "PUT", body: JSON.stringify(datos) },
         `El registro #${id} se actualizó correctamente.`
     );
+}
+
+/** PATCH /:recurso/:id — Actualiza parcialmente un registro existente. */
+export function parchearRegistro(recurso, id, datosParciales) {
+    const ruta = construirRuta(recurso, id);
+    if (!ruta || !esObjetoValido(datosParciales)) {
+        return Promise.resolve({ ok: false, status: 400, data: null, descripcion: MENSAJES_HTTP[400] });
+    }
+
+    return peticion(
+        ruta,
+        { method: "PATCH", body: JSON.stringify(datosParciales) },
+        `El registro #${id} se actualizó parcialmente.`
+    );
+}
+
+/** Prueba controlada hacia un recurso inexistente para capturar HTTP 404 Not Found. */
+export function consultarRecursoInexistente(ruta = "/recurso-inexistente") {
+    return peticion(ruta, { method: "GET" });
 }
 
 /** DELETE /:recurso/:id — Elimina un registro del servidor. */

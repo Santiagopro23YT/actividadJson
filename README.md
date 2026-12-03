@@ -1,6 +1,6 @@
 # Gestión Académica SENA (MVP)
 
-Aplicación web para administrar la información académica del SENA mediante peticiones HTTP (`GET`, `POST`, `PUT` y `DELETE`) hacia una API REST local en `http://localhost:3000`.
+Aplicación web para administrar la información académica del SENA mediante peticiones HTTP (`GET`, `POST`, `PUT`, `PATCH` y `DELETE`) hacia una API REST local en `http://localhost:3000`.
 
 ## Módulos disponibles
 
@@ -13,10 +13,12 @@ Aplicación web para administrar la información académica del SENA mediante pe
 
 ## Características principales
 
-- Panel tipo dashboard con conteo de registros por módulo y menú lateral adaptable.
-- Operaciones `GET`, `POST`, `PUT` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`.
-- Validaciones básicas de campos obligatorios, longitud y formato en formularios.
-- Mensajes emergentes con duración de 3 segundos que muestran el código HTTP de la respuesta (por ejemplo `(200)`, `(201)`, `(404)`) y la descripción de la acción realizada o del error.
+- **Operaciones HTTP completas:** `GET`, `POST`, `PUT`, `PATCH` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`.
+- **Cambio rápido de estado (`PATCH`):** acción directa por fila en `Aprendices` para alternar entre `Activo` e `Inactivo`.
+- **Alertas visuales académicas:** resaltado automático de calificaciones inferiores a `3.0` en la tabla de `Calificaciones`.
+- **Prueba controlada `404 Not Found`:** botón en el panel inicial para consultar un recurso inexistente y mostrar una alerta amigable sin bloquear el aplicativo.
+- **Validaciones instantáneas:** validación de formato, longitudes, rangos, fechas y duplicados en tiempo real mientras se escribe o modifica cada campo.
+- **Notificaciones emergentes:** mensajes de 3 segundos con el código HTTP (`(200)`, `(201)`, `(404)`) y descripción de la acción o error.
 
 ## Instalación y ejecución
 
@@ -46,6 +48,24 @@ Aplicación web para administrar la información académica del SENA mediante pe
    ```
 
 > También puedes iniciar únicamente `npx json-server db.json` en `server/` y abrir `front-end/index.html` con un servidor local (como Live Server), manteniendo la API en `http://localhost:3000`.
+
+## Evidencias de ejecución
+
+### Ejecución simultánea del cliente web y consola de JSON Server
+
+![Ejecución simultánea del cliente web y actividad en consola de JSON Server](docs/img/ejecucion-simultanea-consola.png)
+
+### Alternancia de estado con `PATCH` en Aprendices
+
+![Alternancia de estado Activo e Inactivo con PATCH](docs/img/aprendices-patch-estado.png)
+
+### Resaltado de calificaciones inferiores a `3.0`
+
+![Resaltado visual de calificaciones menores a 3.0](docs/img/calificaciones-nota-baja.png)
+
+### Prueba controlada `404 Not Found` sin bloqueo
+
+![Alerta amigable ante recurso inexistente 404](docs/img/prueba-404-no-bloqueante.png)
 
 ## Documentación del repositorio
 
