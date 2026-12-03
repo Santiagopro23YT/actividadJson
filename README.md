@@ -13,15 +13,15 @@ Aplicación web MVP independiente para administrar la información académica de
 
 ## Características principales
 
-- **Operaciones HTTP completas:** `GET`, `POST`, `PUT`, `PATCH` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`.
+- **Operaciones HTTP completas y sincronización automática:** `GET`, `POST`, `PUT`, `PATCH` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`, con actualización automática de los datos al cambiar de vista, tras cada operación o al volver a la pestaña.
 - **Tablas priorizadas y legibles:** ocultamiento de identificadores internos, encabezados descriptivos, nombre completo unificado en aprendices e instructores y acciones simplificadas.
 - **Interruptor de estado (`PATCH`):** control accesible por fila en `Aprendices` para alternar entre `Activo` e `Inactivo`.
 - **Alertas visuales académicas:** resaltado automático de calificaciones inferiores a `3.0` en la tabla de `Calificaciones`, conservando precisión de hasta 2 decimales (`2.95`, `3.75`).
 - **Búsqueda optimizada y estados claros:** filtrado que ignora tildes y mayúsculas sobre columnas visibles y registros relacionados, diferenciando tablas vacías de búsquedas sin resultados.
 - **Confirmaciones integradas y prevención de pérdida de datos:** modales accesibles que reemplazan las alertas nativas del navegador al eliminar registros o al descartar cambios sin guardar.
-- **Manejo de errores HTTP (`404 Not Found` y red):** captura de respuestas `404` y fallos de conexión en español desde `front-end/js/app.js` con notificación no bloqueante y prueba controlada en entorno aislado (`consultarRecursoInexistente`).
+- **Manejo de errores HTTP (`404 Not Found` y red):** captura de respuestas `404` y fallos de conexión en lenguaje claro desde `front-end/js/app.js` con notificación no bloqueante y prueba controlada en entorno aislado (`consultarRecursoInexistente`).
 - **Validaciones instantáneas y accesibilidad:** verificación en tiempo real mientras se escribe, navegación por teclado (`Escape`, trampa de foco, enlace de salto) y diseño adaptable a dispositivos móviles.
-- **Cola de notificaciones emergentes:** avisos compactos (`280`–`320 px`) en la esquina inferior derecha con ícono, código HTTP y mensaje breve no redundante, cola priorizada por errores sin interrumpir avisos activos, descarte de notificaciones pendientes al cambiar de módulo, prevención de duplicados, cierre manual y duración de `2 s` para éxitos y `5 s` para errores.
+- **Cola de notificaciones emergentes:** avisos compactos (`280`–`320 px`) en la esquina inferior derecha con ícono, código HTTP y mensaje breve comprensible para operaciones de escritura y errores (sin avisos innecesarios en consultas `GET` de navegación), cola priorizada por errores, prevención de duplicados, cierre manual y duración de `2 s` para éxitos y `5 s` para errores.
 
 ## Instalación y ejecución
 
