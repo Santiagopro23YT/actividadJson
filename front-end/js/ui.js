@@ -12,7 +12,6 @@ import {
     parchearRegistro,
     eliminarRegistro,
     consultarResumenInicial,
-    consultarRecursoInexistente,
 } from "./app.js";
 
 /* ============================================================================
@@ -54,7 +53,6 @@ const els = {
     dashboardView: document.getElementById("dashboard-view"),
     dashboardGrid: document.getElementById("dashboard-grid"),
     btnRefreshDashboard: document.getElementById("btn-refresh-dashboard"),
-    btnTest404: document.getElementById("btn-test-404"),
     friendlyAlert: document.getElementById("friendly-alert"),
     friendlyAlertTitle: document.getElementById("friendly-alert-title"),
     friendlyAlertMessage: document.getElementById("friendly-alert-message"),
@@ -1671,18 +1669,6 @@ function hideFriendlyAlert() {
     els.friendlyAlert.classList.add("hidden");
 }
 
-async function handleTest404() {
-    const res = await consultarRecursoInexistente();
-    if (!res.ok) {
-        const titulo = res.status === 404 ? "404 Not Found — Recurso no encontrado" : `Error (${res.status})`;
-        showFriendlyAlert(
-            titulo,
-            `${res.descripcion} La prueba controlada finalizó sin bloquear el aplicativo.`
-        );
-        showToast("error", res.status, "Recurso no encontrado");
-    }
-}
-
 async function handleDeleteRecord(id) {
     if (state.busy) return;
     const mod = MODULES[state.activeSection];
@@ -1821,7 +1807,6 @@ els.dashboardGrid.addEventListener("click", (e) => {
 });
 
 els.btnRefreshDashboard.addEventListener("click", () => handleLoadDashboard(true));
-els.btnTest404.addEventListener("click", handleTest404);
 els.btnCloseFriendlyAlert.addEventListener("click", hideFriendlyAlert);
 els.btnRefresh.addEventListener("click", () => handleLoadModule(state.activeSection, true));
 els.btnNew.addEventListener("click", () => openModal());
