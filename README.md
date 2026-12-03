@@ -1,4 +1,4 @@
-# Gestión Académica SENA (v1.0.0)
+# Gestión Académica SENA
 
 Aplicación web MVP independiente para administrar la información académica del SENA mediante peticiones HTTP (`GET`, `POST`, `PUT`, `PATCH` y `DELETE`) hacia una API REST local en `http://localhost:3000`.
 
@@ -72,13 +72,14 @@ Aplicación web MVP independiente para administrar la información académica de
 
 ## Validación y pruebas
 
-La versión `v1.0.0` superó todas las pruebas funcionales y de regresión en los seis módulos sobre un entorno aislado (`db.json` temporal), verificando operaciones `GET`, `POST`, `PUT`, `PATCH` y `DELETE`, validaciones instantáneas, cola de notificaciones, precisión decimal, accesibilidad y diseño móvil (todos los criterios en estado 🟢 Verde).
+El aplicativo superó todas las pruebas funcionales y de regresión en los seis módulos sobre un entorno aislado (`db.json` temporal), verificando operaciones `GET`, `POST`, `PUT`, `PATCH` y `DELETE`, validaciones instantáneas, cola de notificaciones, precisión decimal, accesibilidad y diseño móvil (todos los criterios en estado 🟢 Verde).
 
 Consulta el informe completo, el semáforo de evaluación y las evidencias en [Evaluación funcional y pruebas](docs/TESTING.md).
 
-## Documentación del repositorio
+## Documentación y versiones
 
 - [Evaluación funcional y pruebas](docs/TESTING.md)
 - [Guía de colaboración y flujo de ramas](CONTRIBUTING.md)
 - [Convenciones de commits](docs/COMMITS.md)
 - [Historial de cambios](CHANGELOG.md)
+- [Publicaciones en GitHub Releases](https://github.com/Santiagopro23YT/actividadJson/releases)

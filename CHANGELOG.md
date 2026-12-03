@@ -2,6 +2,18 @@
 
 Los cambios se agrupan por versión y fecha de desarrollo en el repositorio.
 
+## Versión 1.0.1 — 2026-12-02
+
+Versión de mantenimiento enfocada en simplificar la interfaz principal, automatizar la sincronización de datos, reducir avisos innecesarios y clarificar los mensajes de error y validación.
+
+### Cambios incluidos
+
+- **Eliminación de botones redundantes y de prueba:** Se retiraron los botones **Probar 404**, **Actualizar panel** y **Recargar** de `front-end/index.html` y `front-end/js/ui.js`, manteniendo `consultarRecursoInexistente` en `front-end/js/app.js` y el manejo no bloqueante de respuestas `404`.
+- **Sincronización automática de datos:** Se aseguró la actualización automática del panel inicial y de cada módulo al navegar, después de cada operación `POST`, `PUT`, `PATCH` o `DELETE`, y al recuperar foco o visibilidad en la pestaña.
+- **Reducción de notificaciones innecesarias:** Se suprimieron las notificaciones emergentes de éxito para consultas `GET` de navegación, conservando los avisos con código HTTP para operaciones de escritura y errores.
+- **Mensajes claros para el usuario:** Se sustituyeron términos técnicos en validaciones y errores por explicaciones comprensibles en español, preservando los códigos HTTP.
+- **Reorganización documental:** Se trasladaron la evaluación funcional, el semáforo y los resultados de pruebas a `docs/TESTING.md`, manteniendo en `README.md` únicamente el resumen de validación y los enlaces a la documentación y GitHub Releases.
+
 ## Versión 1.0.0 — 2026-12-02
 
 Versión estable del aplicativo MVP independiente de gestión académica conectado a JSON Server en `http://localhost:3000`.
