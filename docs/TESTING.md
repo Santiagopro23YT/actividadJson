@@ -45,11 +45,12 @@ Antes de cerrar la versión `v1.0.0` se revisaron en código y en ejecución los
 | **Cursos** | Creación (`POST`) con relación a instructor, visualización legible de intensidad horaria (`60 h`) y búsqueda por nombre del instructor. | 🟢 Verde |
 | **Matrículas** | Concordancia gramatical (`Nueva matrícula`), creación (`POST`) vinculando aprendiz y curso, y búsqueda por datos del aprendiz relacionado. | 🟢 Verde |
 | **Calificaciones** | Creación (`POST`) con nota `2.95` y resaltado `< 3.0`, edición (`PUT`) a `3.75` con transición a nota aprobada, persistencia y eliminación (`DELETE`). | 🟢 Verde |
-| **Panel inicial (`Inicio`)** | Conteo de los 6 módulos y prueba controlada `404 Not Found` con alerta amigable cerrable sin bloquear la actualización del panel. | 🟢 Verde |
+| **Panel inicial (`Inicio`)** | Conteo de los 6 módulos y actualización del panel con respuesta HTTP `200`, sin botón de prueba en la interfaz principal. | 🟢 Verde |
+| **Manejo de HTTP `404` (entorno aislado)** | Validación de `consultarRecursoInexistente()` en `front-end/js/app.js` (`status: 404`) y petición `PATCH` sobre registro inexistente con notificación no bloqueante y recarga posterior exitosa. | 🟢 Verde |
 
 ## Evidencias visuales
 
 - [Ejecución simultánea del cliente web y consola de JSON Server](img/ejecucion-simultanea-consola.png)
 - [Alternancia de estado Activo e Inactivo con PATCH en Aprendices](img/aprendices-patch-estado.png)
 - [Resaltado visual de calificaciones inferiores a 3.0 con precisión decimal](img/calificaciones-nota-baja.png)
-- [Prueba controlada 404 Not Found sin bloqueo](img/prueba-404-no-bloqueante.png)
+- [Manejo controlado de error HTTP 404 sin bloqueo](img/prueba-404-no-bloqueante.png)

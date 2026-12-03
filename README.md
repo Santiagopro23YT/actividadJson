@@ -19,7 +19,7 @@ Aplicación web MVP independiente para administrar la información académica de
 - **Alertas visuales académicas:** resaltado automático de calificaciones inferiores a `3.0` en la tabla de `Calificaciones`, conservando precisión de hasta 2 decimales (`2.95`, `3.75`).
 - **Búsqueda optimizada y estados claros:** filtrado que ignora tildes y mayúsculas sobre columnas visibles y registros relacionados, diferenciando tablas vacías de búsquedas sin resultados.
 - **Confirmaciones integradas y prevención de pérdida de datos:** modales accesibles que reemplazan las alertas nativas del navegador al eliminar registros o al descartar cambios sin guardar.
-- **Prueba controlada `404 Not Found`:** botón en el panel inicial para consultar un recurso inexistente y mostrar una alerta amigable sin bloquear el aplicativo.
+- **Manejo de errores HTTP (`404 Not Found` y red):** captura de respuestas `404` y fallos de conexión en español desde `front-end/js/app.js` con notificación no bloqueante y prueba controlada en entorno aislado (`consultarRecursoInexistente`).
 - **Validaciones instantáneas y accesibilidad:** verificación en tiempo real mientras se escribe, navegación por teclado (`Escape`, trampa de foco, enlace de salto) y diseño adaptable a dispositivos móviles.
 - **Cola de notificaciones emergentes:** avisos compactos (`280`–`320 px`) en la esquina inferior derecha con ícono, código HTTP y mensaje breve no redundante, cola priorizada por errores sin interrumpir avisos activos, descarte de notificaciones pendientes al cambiar de módulo, prevención de duplicados, cierre manual y duración de `2 s` para éxitos y `5 s` para errores.
 
@@ -66,9 +66,9 @@ Aplicación web MVP independiente para administrar la información académica de
 
 ![Resaltado visual de calificaciones menores a 3.0](docs/img/calificaciones-nota-baja.png)
 
-### Prueba controlada `404 Not Found` sin bloqueo
+### Manejo de error HTTP `404 Not Found` sin bloqueo
 
-![Alerta amigable ante recurso inexistente 404](docs/img/prueba-404-no-bloqueante.png)
+![Notificación no bloqueante ante respuesta HTTP 404](docs/img/prueba-404-no-bloqueante.png)
 
 ## Validación y pruebas
 
