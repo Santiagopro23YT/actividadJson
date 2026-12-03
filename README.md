@@ -5,20 +5,23 @@ Aplicación web para administrar la información académica del SENA mediante pe
 ## Módulos disponibles
 
 - **Programas:** registro y gestión de programas de formación.
-- **Aprendices:** administración de aprendices y su programa asociado.
+- **Aprendices:** administración de aprendices y su estado (`Activo` / `Inactivo`).
 - **Instructores:** registro del equipo de instructores y su especialidad.
-- **Cursos:** gestión de cursos con programa e instructor asignados.
+- **Cursos:** gestión de cursos con intensidad horaria e instructor asignado.
 - **Matrículas:** inscripción de aprendices a los cursos disponibles.
 - **Calificaciones:** registro de resultados académicos por matrícula.
 
 ## Características principales
 
 - **Operaciones HTTP completas:** `GET`, `POST`, `PUT`, `PATCH` y `DELETE` mediante `fetch`, `async/await` y manejo de errores con `try/catch`.
-- **Cambio rápido de estado (`PATCH`):** acción directa por fila en `Aprendices` para alternar entre `Activo` e `Inactivo`.
+- **Tablas priorizadas y legibles:** ocultamiento de identificadores internos, encabezados descriptivos, nombre completo unificado en aprendices e instructores y acciones simplificadas.
+- **Interruptor de estado (`PATCH`):** control accesible por fila en `Aprendices` para alternar entre `Activo` e `Inactivo`.
 - **Alertas visuales académicas:** resaltado automático de calificaciones inferiores a `3.0` en la tabla de `Calificaciones`.
+- **Búsqueda optimizada y estados claros:** filtrado que ignora tildes y mayúsculas sobre columnas visibles y registros relacionados, diferenciando tablas vacías de búsquedas sin resultados.
+- **Confirmaciones integradas y prevención de pérdida de datos:** modales accesibles que reemplazan las alertas nativas del navegador al eliminar registros o al descartar cambios sin guardar.
 - **Prueba controlada `404 Not Found`:** botón en el panel inicial para consultar un recurso inexistente y mostrar una alerta amigable sin bloquear el aplicativo.
-- **Validaciones instantáneas:** validación de formato, longitudes, rangos, fechas y duplicados en tiempo real mientras se escribe o modifica cada campo.
-- **Notificaciones emergentes:** mensajes de 3 segundos con el código HTTP (`(200)`, `(201)`, `(404)`) y descripción de la acción o error.
+- **Validaciones instantáneas y accesibilidad:** verificación en tiempo real mientras se escribe, navegación por teclado (`Escape`, trampa de foco, enlace de salto) y diseño adaptable a dispositivos móviles.
+- **Cola de notificaciones emergentes:** avisos compactos (`280`–`320 px`) en la esquina inferior derecha con ícono, código HTTP, mensaje breve, prioridad de errores, prevención de duplicados, cierre manual y duración de `2 s` para éxitos y `5 s` para errores.
 
 ## Instalación y ejecución
 
