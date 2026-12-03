@@ -522,7 +522,7 @@ const MODULES = {
                 name: "nota",
                 label: "Nota (0.0 - 5.0) *",
                 type: "number",
-                step: "0.1",
+                step: "0.01",
                 min: 0,
                 max: 5,
                 required: true,
@@ -588,11 +588,15 @@ function buildToastElement(item) {
 
     headerLine.append(codeEl, titleEl);
 
-    const descEl = document.createElement("p");
-    descEl.className = "toast-desc";
-    descEl.textContent = item.description;
-
-    content.append(headerLine, descEl);
+    const descText = String(item.description ?? "").trim();
+    if (descText && descText.toLowerCase() !== item.title.toLowerCase()) {
+        const descEl = document.createElement("p");
+        descEl.className = "toast-desc";
+        descEl.textContent = descText;
+        content.append(headerLine, descEl);
+    } else {
+        content.append(headerLine);
+    }
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
@@ -640,6 +644,7 @@ function processNextToast() {
     const current = {
         key: item.key,
         type: item.type,
+        section: item.section,
         element: toast,
         timer: null,
         closing: false,
@@ -656,10 +661,22 @@ function processNextToast() {
     closeBtn.addEventListener("click", () => dismissCurrentToast());
 }
 
-function showToast(type, code, title, description) {
+function clearSectionPendingToasts(nextSection) {
+    for (let i = toastQueue.length - 1; i >= 0; i -= 1) {
+        if (toastQueue[i].type === "success" && toastQueue[i].section !== nextSection) {
+            toastQueue.splice(i, 1);
+        }
+    }
+    if (activeToast && activeToast.type === "success" && activeToast.section !== nextSection) {
+        dismissCurrentToast();
+    }
+}
+
+function showToast(type, code, title, description = "", section = state.activeSection) {
     const cleanType = type === "error" ? "error" : "success";
     const cleanTitle = String(title ?? "").trim();
-    const cleanDesc = String(description ?? "").trim();
+    const rawDesc = String(description ?? "").trim();
+    const cleanDesc = rawDesc.toLowerCase() === cleanTitle.toLowerCase() ? "" : rawDesc;
     const key = `${cleanType}|${code}|${cleanTitle}|${cleanDesc}`;
 
     if (activeToast?.key === key || toastQueue.some((t) => t.key === key)) {
@@ -669,6 +686,7 @@ function showToast(type, code, title, description) {
     const entry = {
         key,
         type: cleanType,
+        section,
         code,
         title: cleanTitle,
         description: cleanDesc,
@@ -681,10 +699,6 @@ function showToast(type, code, title, description) {
             toastQueue.push(entry);
         } else {
             toastQueue.splice(firstSuccessIndex, 0, entry);
-        }
-        if (activeToast && activeToast.type === "success") {
-            dismissCurrentToast();
-            return;
         }
     } else {
         toastQueue.push(entry);
@@ -768,7 +782,9 @@ function formatCellValue(col, item) {
     }
     if (col.type === "grade") {
         const num = Number(val);
-        return Number.isNaN(num) ? String(val) : num.toFixed(1);
+        if (Number.isNaN(num)) return String(val);
+        const hasTwoDecimals = Math.abs(num * 10 - Math.round(num * 10)) > 1e-9;
+        return hasTwoDecimals ? num.toFixed(2) : num.toFixed(1);
     }
     return String(val);
 }
@@ -1445,12 +1461,23 @@ function validateForm(mod) {
 async function handleLoadDashboard(notifySuccess = false) {
     const resumen = await consultarResumenInicial();
     state.records = { ...state.records, ...resumen.colecciones };
+    if (state.activeSection !== "inicio") return;
     renderDashboard();
 
     if (!resumen.ok) {
-        showToast("error", resumen.status, "Error al consultar el panel", resumen.descripcion);
+        showToast("error", resumen.status, "Error al consultar el panel", resumen.descripcion, "inicio");
     } else if (notifySuccess) {
-        showToast("success", resumen.status, "Panel actualizado", resumen.descripcion);
+        const total = Object.values(resumen.colecciones).reduce(
+            (acc, list) => acc + (Array.isArray(list) ? list.length : 0),
+            0
+        );
+        showToast(
+            "success",
+            resumen.status,
+            "Panel actualizado",
+            `${total} ${total === 1 ? "registro" : "registros"} en total.`,
+            "inicio"
+        );
     }
 }
 
@@ -1472,6 +1499,8 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
         }
     }
 
+    if (state.activeSection !== moduleKey) return;
+
     const mainRes = responses.find((r) => r.key === moduleKey)?.res;
     setLoading(false);
 
@@ -1482,7 +1511,8 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
             "error",
             mainRes?.status ?? "Sin conexión",
             `Error al consultar ${mod.title.toLowerCase()}`,
-            mainRes?.descripcion || "No fue posible obtener los registros."
+            mainRes?.descripcion || "No fue posible obtener los registros.",
+            moduleKey
         );
         return;
     }
@@ -1490,7 +1520,14 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
     applyFilter();
 
     if (showSuccessToast) {
-        showToast("success", mainRes.status, `Consulta de ${mod.title.toLowerCase()}`, mainRes.descripcion);
+        const n = state.records[moduleKey].length;
+        showToast(
+            "success",
+            mainRes.status,
+            `${mod.title} ${inflect(mod, "cargad")}s`,
+            `${n} ${n === 1 ? "registro" : "registros"}.`,
+            moduleKey
+        );
     }
 }
 
@@ -1589,8 +1626,7 @@ async function handleSaveRecord(event) {
         showToast(
             "success",
             res.status,
-            isEdit ? `${mod.singular} ${inflect(mod, "actualizad")}` : `${mod.singular} ${inflect(mod, "cread")}`,
-            res.descripcion
+            isEdit ? `${mod.singular} ${inflect(mod, "actualizad")}` : `${mod.singular} ${inflect(mod, "cread")}`
         );
 
         await handleLoadModule(mod.key, false);
@@ -1617,7 +1653,7 @@ async function handleToggleEstado(id) {
             "success",
             res.status,
             "Estado actualizado",
-            `El aprendiz cambió a ${nuevoEstado} correctamente.`
+            `Aprendiz ${nuevoEstado.toLowerCase()}.`
         );
         await handleLoadModule("aprendices", false);
     } finally {
@@ -1643,7 +1679,7 @@ async function handleTest404() {
             titulo,
             `${res.descripcion} La prueba controlada finalizó sin bloquear el aplicativo.`
         );
-        showToast("error", res.status, "Recurso no encontrado", res.descripcion);
+        showToast("error", res.status, "Recurso no encontrado");
     }
 }
 
@@ -1693,7 +1729,7 @@ async function handleDeleteRecord(id) {
             return;
         }
 
-        showToast("success", res.status, `${mod.singular} ${inflect(mod, "eliminad")}`, res.descripcion);
+        showToast("success", res.status, `${mod.singular} ${inflect(mod, "eliminad")}`);
         await handleLoadModule(mod.key, false);
     } finally {
         state.busy = false;
@@ -1708,6 +1744,7 @@ function selectSection(sectionKey) {
     state.activeSection = sectionKey;
     els.searchInput.value = "";
     els.btnClearSearch.classList.add("hidden");
+    clearSectionPendingToasts(sectionKey);
     closeMobileMenu();
 
     els.navLinks.forEach((btn) => {
