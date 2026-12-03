@@ -19,7 +19,9 @@ import {
  * 1. CONFIGURACIÓN VISUAL DE LOS MÓDULOS Y ESTADO DE LA INTERFAZ
  * ============================================================================ */
 
-const TOAST_DURATION_MS = 3000;
+const TOAST_SUCCESS_MS = 2000;
+const TOAST_ERROR_MS = 5000;
+const TOAST_LEAVE_MS = 200;
 
 const state = {
     activeSection: "inicio",
@@ -34,10 +36,15 @@ const state = {
     filtered: [],
     editingId: null,
     editingRecord: null,
+    initialFormSnapshot: null,
+    lastFocusedElement: null,
+    confirmResolver: null,
+    confirmReturnFocus: null,
     busy: false,
 };
 
 const els = {
+    sidebar: document.getElementById("sidebar"),
     sidebarBackdrop: document.getElementById("sidebar-backdrop"),
     btnToggleMenu: document.getElementById("btn-toggle-menu"),
     navLinks: document.querySelectorAll(".nav-link[data-section]"),
@@ -60,9 +67,15 @@ const els = {
     btnNew: document.getElementById("btn-new"),
     btnNewLabel: document.getElementById("btn-new-label"),
     searchInput: document.getElementById("search-input"),
+    btnClearSearch: document.getElementById("btn-clear-search"),
+    statsBox: document.querySelector(".stats"),
     totalCount: document.getElementById("total-count"),
     loadingState: document.getElementById("loading-state"),
     emptyState: document.getElementById("empty-state"),
+    emptyStateIcon: document.getElementById("empty-state-icon"),
+    emptyStateTitle: document.getElementById("empty-state-title"),
+    emptyStateDesc: document.getElementById("empty-state-desc"),
+    btnEmptyAction: document.getElementById("btn-empty-action"),
     table: document.getElementById("crud-table"),
     tableHead: document.getElementById("table-head"),
     tableBody: document.getElementById("table-body"),
@@ -74,6 +87,14 @@ const els = {
     form: document.getElementById("crud-form"),
     formFields: document.getElementById("form-fields"),
     btnSave: document.getElementById("btn-save"),
+
+    confirmBackdrop: document.getElementById("confirm-backdrop"),
+    confirmIcon: document.getElementById("confirm-icon"),
+    confirmTitle: document.getElementById("confirm-title"),
+    confirmMessage: document.getElementById("confirm-message"),
+    btnCloseConfirm: document.getElementById("btn-close-confirm"),
+    btnConfirmCancel: document.getElementById("btn-confirm-cancel"),
+    btnConfirmAccept: document.getElementById("btn-confirm-accept"),
 
     toastContainer: document.getElementById("toast-container"),
 };
@@ -137,10 +158,19 @@ const MODULES = {
         key: "programas",
         title: "Programas",
         singular: "Programa",
+        article: "el",
+        newLabel: "Nuevo programa",
+        emptyMessage: "No hay programas registrados todavía.",
         description: "Programas de formación",
         icon: "graduation-cap.png",
         uniqueFields: [{ fields: ["codigo"], message: "Ya existe un programa con este código." }],
-        columns: ["id", "codigo", "nombre", "nivel", "duracion", "estado"],
+        columns: [
+            { key: "codigo", label: "Código", className: "cell-nowrap" },
+            { key: "nombre", label: "Nombre del programa" },
+            { key: "nivel", label: "Nivel", className: "cell-nowrap" },
+            { key: "duracion", label: "Duración", type: "months", className: "cell-num" },
+            { key: "estado", label: "Estado", type: "badge", className: "cell-nowrap" },
+        ],
         fields: [
             {
                 name: "codigo",
@@ -187,13 +217,23 @@ const MODULES = {
         key: "aprendices",
         title: "Aprendices",
         singular: "Aprendiz",
+        article: "el",
+        newLabel: "Nuevo aprendiz",
+        emptyMessage: "No hay aprendices registrados todavía.",
         description: "Gestión de aprendices",
         icon: "users-round.png",
         uniqueFields: [
             { fields: ["documento"], message: "Ya existe un aprendiz con este número de documento." },
             { fields: ["correo"], message: "Ya existe un aprendiz con este correo electrónico." },
         ],
-        columns: ["id", "documento", "nombres", "apellidos", "correo", "telefono", "ciudad", "estado"],
+        columns: [
+            { key: "nombreCompleto", label: "Nombre completo" },
+            { key: "documento", label: "Documento", className: "cell-num" },
+            { key: "correo", label: "Correo electrónico" },
+            { key: "telefono", label: "Teléfono", className: "cell-num" },
+            { key: "ciudad", label: "Ciudad", className: "cell-nowrap" },
+            { key: "estado", label: "Estado", type: "switch", className: "cell-nowrap" },
+        ],
         fields: [
             {
                 name: "documento",
@@ -267,13 +307,22 @@ const MODULES = {
         key: "instructores",
         title: "Instructores",
         singular: "Instructor",
+        article: "el",
+        newLabel: "Nuevo instructor",
+        emptyMessage: "No hay instructores registrados todavía.",
         description: "Equipo de instructores",
         icon: "presentation.png",
         uniqueFields: [
             { fields: ["documento"], message: "Ya existe un instructor con este número de documento." },
             { fields: ["correo"], message: "Ya existe un instructor con este correo electrónico." },
         ],
-        columns: ["id", "documento", "nombres", "apellidos", "correo", "especialidad", "estado"],
+        columns: [
+            { key: "nombreCompleto", label: "Nombre completo" },
+            { key: "documento", label: "Documento", className: "cell-num" },
+            { key: "correo", label: "Correo electrónico" },
+            { key: "especialidad", label: "Especialidad" },
+            { key: "estado", label: "Estado", type: "badge", className: "cell-nowrap" },
+        ],
         fields: [
             {
                 name: "documento",
@@ -331,11 +380,20 @@ const MODULES = {
         key: "cursos",
         title: "Cursos",
         singular: "Curso",
+        article: "el",
+        newLabel: "Nuevo curso",
+        emptyMessage: "No hay cursos registrados todavía.",
         description: "Oferta de cursos",
         icon: "book-open.png",
         deps: ["instructores"],
         uniqueFields: [{ fields: ["nombre"], message: "Ya existe un curso con este nombre." }],
-        columns: ["id", "nombre", "descripcion", "horas", "instructorId", "estado"],
+        columns: [
+            { key: "nombre", label: "Curso" },
+            { key: "instructorId", label: "Instructor" },
+            { key: "horas", label: "Intensidad", type: "hours", className: "cell-num" },
+            { key: "descripcion", label: "Descripción", className: "cell-wrap" },
+            { key: "estado", label: "Estado", type: "badge", className: "cell-nowrap" },
+        ],
         fields: [
             {
                 name: "nombre",
@@ -381,13 +439,21 @@ const MODULES = {
         key: "matriculas",
         title: "Matrículas",
         singular: "Matrícula",
+        article: "la",
+        newLabel: "Nueva matrícula",
+        emptyMessage: "No hay matrículas registradas todavía.",
         description: "Inscripciones a cursos",
         icon: "user-round.png",
         deps: ["aprendices", "cursos"],
         uniqueFields: [
             { fields: ["aprendizId", "cursoId"], message: "El aprendiz ya está matriculado en este curso." },
         ],
-        columns: ["id", "aprendizId", "cursoId", "fechaMatricula", "estado"],
+        columns: [
+            { key: "aprendizId", label: "Aprendiz" },
+            { key: "cursoId", label: "Curso" },
+            { key: "fechaMatricula", label: "Fecha de matrícula", className: "cell-num" },
+            { key: "estado", label: "Estado", type: "badge", className: "cell-nowrap" },
+        ],
         fields: [
             {
                 name: "aprendizId",
@@ -424,13 +490,21 @@ const MODULES = {
         key: "calificaciones",
         title: "Calificaciones",
         singular: "Calificación",
+        article: "la",
+        newLabel: "Nueva calificación",
+        emptyMessage: "No hay calificaciones registradas todavía.",
         description: "Resultados académicos",
         icon: "clipboard-check.png",
         deps: ["matriculas", "aprendices", "cursos"],
         uniqueFields: [
             { fields: ["matriculaId"], message: "Esta matrícula ya tiene una calificación registrada." },
         ],
-        columns: ["id", "matriculaId", "nota", "observacion", "fecha"],
+        columns: [
+            { key: "matriculaId", label: "Aprendiz y curso" },
+            { key: "nota", label: "Nota", type: "grade", className: "cell-num" },
+            { key: "observacion", label: "Observación", className: "cell-wrap" },
+            { key: "fecha", label: "Fecha", className: "cell-num" },
+        ],
         fields: [
             {
                 name: "matriculaId",
@@ -477,39 +551,56 @@ const MODULES = {
 };
 
 /* ============================================================================
- * 2. NOTIFICACIONES EMERGENTES (DURACIÓN 3 SEGUNDOS)
+ * 2. COLA DE NOTIFICACIONES EMERGENTES (2s ÉXITO / 5s ERROR, PRIORIDAD ERROR)
  * ============================================================================ */
 
-function showToast(type, code, title, description) {
-    const isError = type === "error";
+const toastQueue = [];
+let activeToast = null;
+
+function buildToastElement(item) {
+    const isError = item.type === "error";
     const toast = document.createElement("div");
     toast.className = `toast ${isError ? "toast-error" : "toast-success"}`;
     toast.setAttribute("role", isError ? "alert" : "status");
+    toast.style.setProperty("--toast-duration", `${item.duration}ms`);
 
     const icon = document.createElement("span");
     icon.className = "icon toast-icon";
+    icon.setAttribute("aria-hidden", "true");
     icon.style.setProperty(
         "--icon-url",
         `url('../icons/${isError ? "circle-alert.png" : "circle-check.png"}')`
     );
 
     const content = document.createElement("div");
+    content.className = "toast-content";
+
+    const headerLine = document.createElement("div");
+    headerLine.className = "toast-header-line";
+
+    const codeEl = document.createElement("span");
+    codeEl.className = "toast-code";
+    codeEl.textContent = String(item.code);
+
     const titleEl = document.createElement("p");
     titleEl.className = "toast-title";
-    titleEl.textContent = `(${code}) ${title}`;
+    titleEl.textContent = item.title;
+
+    headerLine.append(codeEl, titleEl);
 
     const descEl = document.createElement("p");
     descEl.className = "toast-desc";
-    descEl.textContent = description;
+    descEl.textContent = item.description;
 
-    content.append(titleEl, descEl);
+    content.append(headerLine, descEl);
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "toast-close";
-    closeBtn.setAttribute("aria-label", "Cerrar mensaje");
+    closeBtn.setAttribute("aria-label", "Cerrar notificación");
     const closeIcon = document.createElement("span");
     closeIcon.className = "icon";
+    closeIcon.setAttribute("aria-hidden", "true");
     closeIcon.style.setProperty("--icon-url", "url('../icons/x.png')");
     closeBtn.appendChild(closeIcon);
 
@@ -518,17 +609,88 @@ function showToast(type, code, title, description) {
     progress.setAttribute("aria-hidden", "true");
 
     toast.append(icon, content, closeBtn, progress);
+    return { toast, closeBtn };
+}
+
+function dismissCurrentToast() {
+    if (!activeToast || activeToast.closing) return;
+    const current = activeToast;
+    current.closing = true;
+    clearTimeout(current.timer);
+
+    current.element.classList.remove("toast-visible");
+    current.element.classList.add("toast-leaving");
+
+    setTimeout(() => {
+        current.element.remove();
+        if (activeToast === current) {
+            activeToast = null;
+            processNextToast();
+        }
+    }, TOAST_LEAVE_MS);
+}
+
+function processNextToast() {
+    if (activeToast || toastQueue.length === 0) return;
+
+    const item = toastQueue.shift();
+    const { toast, closeBtn } = buildToastElement(item);
     els.toastContainer.appendChild(toast);
 
-    while (els.toastContainer.children.length > 4) {
-        els.toastContainer.firstElementChild.remove();
+    const current = {
+        key: item.key,
+        type: item.type,
+        element: toast,
+        timer: null,
+        closing: false,
+    };
+    activeToast = current;
+
+    requestAnimationFrame(() => {
+        if (activeToast === current && !current.closing) {
+            toast.classList.add("toast-visible");
+        }
+    });
+
+    current.timer = setTimeout(() => dismissCurrentToast(), item.duration);
+    closeBtn.addEventListener("click", () => dismissCurrentToast());
+}
+
+function showToast(type, code, title, description) {
+    const cleanType = type === "error" ? "error" : "success";
+    const cleanTitle = String(title ?? "").trim();
+    const cleanDesc = String(description ?? "").trim();
+    const key = `${cleanType}|${code}|${cleanTitle}|${cleanDesc}`;
+
+    if (activeToast?.key === key || toastQueue.some((t) => t.key === key)) {
+        return;
     }
 
-    const timer = setTimeout(() => toast.remove(), TOAST_DURATION_MS);
-    closeBtn.addEventListener("click", () => {
-        clearTimeout(timer);
-        toast.remove();
-    });
+    const entry = {
+        key,
+        type: cleanType,
+        code,
+        title: cleanTitle,
+        description: cleanDesc,
+        duration: cleanType === "error" ? TOAST_ERROR_MS : TOAST_SUCCESS_MS,
+    };
+
+    if (cleanType === "error") {
+        const firstSuccessIndex = toastQueue.findIndex((t) => t.type !== "error");
+        if (firstSuccessIndex === -1) {
+            toastQueue.push(entry);
+        } else {
+            toastQueue.splice(firstSuccessIndex, 0, entry);
+        }
+        if (activeToast && activeToast.type === "success") {
+            dismissCurrentToast();
+            return;
+        }
+    } else {
+        toastQueue.push(entry);
+    }
+
+    processNextToast();
 }
 
 /* ============================================================================
@@ -549,17 +711,33 @@ function getRecordId(item) {
     return item.id ?? item._id;
 }
 
-function resolveRelationLabel(relationKey, id) {
-    if (!id) return "—";
+function inflect(mod, stem) {
+    return `${stem}${mod.article === "la" ? "a" : "o"}`;
+}
+
+function normalizeSearchText(value) {
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+}
+
+function getFullName(item) {
+    return `${item?.nombres || ""} ${item?.apellidos || ""}`.trim();
+}
+
+function resolveRelationLabel(relationKey, id, emptyFallback = "—") {
+    if (!id) return emptyFallback;
     const list = state.records[relationKey] || [];
     const found = list.find((item) => String(getRecordId(item)) === String(id));
-    if (!found) return `ID ${id}`;
+    if (!found) return "Registro no disponible";
 
     if (relationKey === "aprendices" || relationKey === "instructores") {
-        return `${found.nombres || ""} ${found.apellidos || ""}`.trim() || found.documento;
+        return getFullName(found) || found.documento || "Sin nombre";
     }
     if (relationKey === "cursos" || relationKey === "programas") {
-        return found.nombre || `ID ${id}`;
+        return found.nombre || "Sin nombre";
     }
     if (relationKey === "matriculas") {
         return `${resolveRelationLabel("aprendices", found.aprendizId)} — ${resolveRelationLabel("cursos", found.cursoId)}`;
@@ -568,12 +746,55 @@ function resolveRelationLabel(relationKey, id) {
 }
 
 function formatCellValue(col, item) {
-    const val = item[col];
-    if (col === "instructorId") return resolveRelationLabel("instructores", val);
-    if (col === "aprendizId") return resolveRelationLabel("aprendices", val);
-    if (col === "cursoId") return resolveRelationLabel("cursos", val);
-    if (col === "matriculaId") return resolveRelationLabel("matriculas", val);
-    return val ?? "";
+    const key = col.key;
+    if (key === "nombreCompleto") {
+        return getFullName(item) || item.documento || "—";
+    }
+    const val = item[key];
+    if (key === "instructorId") return resolveRelationLabel("instructores", val, "Sin asignar");
+    if (key === "aprendizId") return resolveRelationLabel("aprendices", val);
+    if (key === "cursoId") return resolveRelationLabel("cursos", val);
+    if (key === "matriculaId") return resolveRelationLabel("matriculas", val);
+
+    const hasValue = val !== null && val !== undefined && String(val).trim() !== "";
+    if (!hasValue) return "—";
+
+    if (col.type === "months") {
+        const n = Number(val);
+        return `${val} ${n === 1 ? "mes" : "meses"}`;
+    }
+    if (col.type === "hours") {
+        return `${val} h`;
+    }
+    if (col.type === "grade") {
+        const num = Number(val);
+        return Number.isNaN(num) ? String(val) : num.toFixed(1);
+    }
+    return String(val);
+}
+
+function getRecordSummary(mod, item) {
+    if (!item) return "";
+    if (mod.key === "programas") return `${item.codigo || ""} — ${item.nombre || ""}`.replace(/^ — | — $/g, "");
+    if (mod.key === "aprendices" || mod.key === "instructores") return getFullName(item) || item.documento || "";
+    if (mod.key === "cursos") return item.nombre || "";
+    if (mod.key === "matriculas") {
+        return `${resolveRelationLabel("aprendices", item.aprendizId)} en ${resolveRelationLabel("cursos", item.cursoId)}`;
+    }
+    if (mod.key === "calificaciones") {
+        return `${resolveRelationLabel("matriculas", item.matriculaId)} (${formatCellValue({ key: "nota", type: "grade" }, item)})`;
+    }
+    return "";
+}
+
+function getSearchableText(mod, item) {
+    const parts = mod.columns.map((col) => formatCellValue(col, item));
+    for (const field of mod.fields) {
+        if (!field.relation && item[field.name] !== undefined && item[field.name] !== null) {
+            parts.push(String(item[field.name]));
+        }
+    }
+    return normalizeSearchText(parts.join(" "));
 }
 
 function renderDashboard() {
@@ -604,32 +825,76 @@ function setLoading(isLoading) {
     }
 }
 
-function applyFilter() {
-    const currentList = state.records[state.activeSection] || [];
-    const q = els.searchInput.value.trim().toLowerCase();
+function updateStatsLabel(filteredCount, totalCount, hasQuery) {
+    if (!els.statsBox) return;
+    if (hasQuery) {
+        els.statsBox.innerHTML = `Mostrando <strong id="total-count">${filteredCount}</strong> de ${totalCount}`;
+    } else {
+        els.statsBox.innerHTML = `Total: <strong id="total-count">${totalCount}</strong>`;
+    }
+    els.totalCount = document.getElementById("total-count");
+}
 
-    if (!q) {
+function applyFilter() {
+    const mod = MODULES[state.activeSection];
+    const currentList = state.records[state.activeSection] || [];
+    const rawQuery = els.searchInput.value.trim();
+    const q = normalizeSearchText(rawQuery);
+
+    els.btnClearSearch.classList.toggle("hidden", rawQuery.length === 0);
+
+    if (!q || !mod) {
         state.filtered = [...currentList];
     } else {
-        state.filtered = currentList.filter((item) =>
-            Object.values(item).some((val) => String(val ?? "").toLowerCase().includes(q))
-        );
+        const tokens = q.split(/\s+/).filter(Boolean);
+        state.filtered = currentList.filter((item) => {
+            const haystack = getSearchableText(mod, item);
+            return tokens.every((token) => haystack.includes(token));
+        });
     }
 
     renderTable();
+}
+
+function getStatusBadgeClass(value) {
+    return value === "Inactivo" || value === "Finalizado" || value === "Retirado"
+        ? "estado-inactivo"
+        : "estado-activo";
 }
 
 function renderTable() {
     const mod = MODULES[state.activeSection];
     if (!mod) return;
 
-    els.totalCount.textContent = state.filtered.length;
+    const totalInModule = (state.records[mod.key] || []).length;
+    const rawQuery = els.searchInput.value.trim();
+    const hasQuery = rawQuery.length > 0;
+
+    updateStatsLabel(state.filtered.length, totalInModule, hasQuery);
 
     if (state.filtered.length === 0) {
         els.table.classList.add("hidden");
         els.tableHead.innerHTML = "";
         els.tableBody.innerHTML = "";
         els.emptyState.classList.remove("hidden");
+
+        if (totalInModule === 0) {
+            els.emptyStateIcon.style.setProperty("--icon-url", `url('../icons/${mod.icon}')`);
+            els.emptyStateTitle.textContent = mod.emptyMessage;
+            els.emptyStateDesc.textContent = `Haz clic en «${mod.newLabel}» para agregar el primer registro.`;
+            els.btnEmptyAction.textContent = mod.newLabel;
+            els.btnEmptyAction.dataset.emptyAction = "create";
+            els.btnEmptyAction.className = "btn btn-primary btn-sm";
+            els.btnEmptyAction.classList.remove("hidden");
+        } else {
+            els.emptyStateIcon.style.setProperty("--icon-url", "url('../icons/search.png')");
+            els.emptyStateTitle.textContent = `Sin resultados para «${rawQuery}»`;
+            els.emptyStateDesc.textContent = `Prueba con otro término o limpia la búsqueda para ver los ${totalInModule} registros disponibles.`;
+            els.btnEmptyAction.textContent = "Limpiar búsqueda";
+            els.btnEmptyAction.dataset.emptyAction = "clear-search";
+            els.btnEmptyAction.className = "btn btn-secondary btn-sm";
+            els.btnEmptyAction.classList.remove("hidden");
+        }
         return;
     }
 
@@ -640,53 +905,88 @@ function renderTable() {
 
     els.tableHead.innerHTML = `
         <tr>
-            ${columns.map((col) => `<th>${escapeHtml(col)}</th>`).join("")}
-            <th>Acciones</th>
+            ${columns.map((col) => `<th>${escapeHtml(col.label)}</th>`).join("")}
+            <th class="th-actions">Acciones</th>
         </tr>
     `;
 
     els.tableBody.innerHTML = state.filtered
         .map((item) => {
             const id = getRecordId(item);
+            const recordLabel = getRecordSummary(mod, item) || mod.singular;
             const esNotaBaja = mod.key === "calificaciones" && Number(item.nota) < 3.0;
+
             const cells = columns
                 .map((col) => {
                     const text = formatCellValue(col, item);
-                    if (mod.key === "calificaciones" && col === "nota") {
+                    const classes = [col.className || ""];
+                    if (text === "—") classes.push("cell-muted");
+                    const classAttr = classes.filter(Boolean).join(" ");
+                    const dataLabel = `data-label="${escapeHtml(col.label)}"`;
+
+                    if (col.type === "switch") {
+                        const isActivo = item.estado !== "Inactivo";
+                        const targetEstado = isActivo ? "Inactivo" : "Activo";
+                        return `
+                            <td class="${classAttr}" ${dataLabel}>
+                                <div class="status-switch">
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked="${isActivo ? "true" : "false"}"
+                                        aria-label="Cambiar estado de ${escapeHtml(recordLabel)} a ${targetEstado}"
+                                        title="${isActivo ? "Desactivar aprendiz" : "Activar aprendiz"}"
+                                        class="switch-control"
+                                        data-action="toggle-estado"
+                                        data-id="${escapeHtml(id)}"
+                                    >
+                                        <span class="switch-thumb" aria-hidden="true"></span>
+                                    </button>
+                                    <span class="switch-label ${isActivo ? "is-active" : ""}">${escapeHtml(text)}</span>
+                                </div>
+                            </td>
+                        `;
+                    }
+
+                    if (col.type === "grade") {
                         const cls = esNotaBaja ? "nota-baja" : "nota-aprobada";
-                        return `<td><span class="nota-badge ${cls}">${escapeHtml(text)}</span></td>`;
+                        return `<td class="${classAttr}" ${dataLabel}><span class="nota-badge ${cls}">${escapeHtml(text)}</span></td>`;
                     }
-                    if (mod.key === "aprendices" && col === "estado") {
-                        const cls = item.estado === "Inactivo" ? "estado-inactivo" : "estado-activo";
-                        return `<td><span class="estado-badge ${cls}">${escapeHtml(text)}</span></td>`;
+
+                    if (col.type === "badge") {
+                        const cls = getStatusBadgeClass(item[col.key]);
+                        return `<td class="${classAttr}" ${dataLabel}><span class="estado-badge ${cls}">${escapeHtml(text)}</span></td>`;
                     }
-                    return `<td>${escapeHtml(text)}</td>`;
+
+                    const titleAttr = col.className === "cell-wrap" && text !== "—" ? ` title="${escapeHtml(text)}"` : "";
+                    return `<td class="${classAttr}" ${dataLabel}${titleAttr}>${escapeHtml(text)}</td>`;
                 })
                 .join("");
-
-            const toggleBtn =
-                mod.key === "aprendices"
-                    ? `<button type="button" class="btn btn-patch btn-sm" data-action="toggle-estado" data-id="${escapeHtml(
-                          id
-                      )}" title="Alternar estado (PATCH)">
-                            <span class="icon" style="--icon-url: url('../icons/settings.png')" aria-hidden="true"></span>
-                            <span>${item.estado === "Inactivo" ? "Activar" : "Desactivar"}</span>
-                       </button>`
-                    : "";
 
             return `
                 <tr class="${esNotaBaja ? "row-nota-baja" : ""}">
                     ${cells}
-                    <td>
+                    <td class="td-actions">
                         <div class="actions-cell">
-                            ${toggleBtn}
-                            <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${escapeHtml(id)}">
+                            <button
+                                type="button"
+                                class="btn-icon-action"
+                                data-action="edit"
+                                data-id="${escapeHtml(id)}"
+                                aria-label="Editar ${escapeHtml(mod.singular.toLowerCase())} ${escapeHtml(recordLabel)}"
+                                title="Editar"
+                            >
                                 <span class="icon" style="--icon-url: url('../icons/pencil.png')" aria-hidden="true"></span>
-                                <span>Editar</span>
                             </button>
-                            <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(id)}">
+                            <button
+                                type="button"
+                                class="btn-icon-action btn-danger-ghost"
+                                data-action="delete"
+                                data-id="${escapeHtml(id)}"
+                                aria-label="Eliminar ${escapeHtml(mod.singular.toLowerCase())} ${escapeHtml(recordLabel)}"
+                                title="Eliminar"
+                            >
                                 <span class="icon" style="--icon-url: url('../icons/trash-2.png')" aria-hidden="true"></span>
-                                <span>Eliminar</span>
                             </button>
                         </div>
                     </td>
@@ -696,13 +996,40 @@ function renderTable() {
         .join("");
 }
 
+function getFocusableElements(container) {
+    if (!container) return [];
+    return [...container.querySelectorAll(
+        'button:not([disabled]):not(.hidden), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )].filter((el) => el.offsetParent !== null);
+}
+
+function captureFormSnapshot() {
+    const mod = MODULES[state.activeSection];
+    if (!mod) return {};
+    const snapshot = {};
+    for (const field of mod.fields) {
+        const ctrl = els.form.elements.namedItem(field.name);
+        snapshot[field.name] = ctrl ? String(ctrl.value ?? "") : "";
+    }
+    return snapshot;
+}
+
+function hasUnsavedChanges() {
+    if (els.modalBackdrop.classList.contains("hidden") || !state.initialFormSnapshot) return false;
+    const current = captureFormSnapshot();
+    return Object.keys(state.initialFormSnapshot).some(
+        (key) => current[key] !== state.initialFormSnapshot[key]
+    );
+}
+
 function openModal(item = null) {
     const mod = MODULES[state.activeSection];
     if (!mod) return;
 
+    state.lastFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     state.editingId = item ? getRecordId(item) : null;
     state.editingRecord = item ? { ...item } : null;
-    els.modalTitle.textContent = item ? `Editar ${mod.singular}` : `Nuevo ${mod.singular}`;
+    els.modalTitle.textContent = item ? `Editar ${mod.singular.toLowerCase()}` : mod.newLabel;
 
     els.formFields.innerHTML = mod.fields
         .map((field) => {
@@ -713,6 +1040,7 @@ function openModal(item = null) {
                 : "";
             const fullClass = field.fullWidth ? " full-width" : "";
             const idAttr = `field-${field.name}`;
+            const errorId = `${idAttr}-error`;
 
             let controlHtml = "";
             if (field.type === "select") {
@@ -729,7 +1057,7 @@ function openModal(item = null) {
 
                 const isLocked = Boolean(item && field.fixedOnEdit);
                 controlHtml = `
-                    <select id="${idAttr}" name="${field.name}" ${field.required ? "required" : ""} ${
+                    <select id="${idAttr}" name="${field.name}" aria-describedby="${errorId}" ${field.required ? "required" : ""} ${
                         isLocked ? "disabled" : ""
                     }>
                         ${firstOpt}
@@ -745,7 +1073,7 @@ function openModal(item = null) {
                 `;
             } else if (field.type === "textarea") {
                 const maxAttr = field.maxLength ? `maxlength="${field.maxLength}"` : "";
-                controlHtml = `<textarea id="${idAttr}" name="${field.name}" rows="3" ${maxAttr} placeholder="${escapeHtml(
+                controlHtml = `<textarea id="${idAttr}" name="${field.name}" rows="3" aria-describedby="${errorId}" ${maxAttr} placeholder="${escapeHtml(
                     field.placeholder || ""
                 )}">${escapeHtml(rawVal)}</textarea>`;
             } else {
@@ -764,7 +1092,7 @@ function openModal(item = null) {
 
                 controlHtml = `<input type="${field.type}" id="${idAttr}" name="${field.name}" value="${escapeHtml(
                     rawVal
-                )}" placeholder="${escapeHtml(field.placeholder || "")}" ${
+                )}" aria-describedby="${errorId}" placeholder="${escapeHtml(field.placeholder || "")}" ${
                     field.required ? "required" : ""
                 } ${extra} />`;
             }
@@ -773,15 +1101,18 @@ function openModal(item = null) {
                 <div class="form-group${fullClass}">
                     <label for="${idAttr}">${escapeHtml(field.label)}</label>
                     ${controlHtml}
-                    <span class="field-error" data-error-for="${field.name}"></span>
+                    <span id="${errorId}" class="field-error" data-error-for="${field.name}" aria-live="polite"></span>
                 </div>
             `;
         })
         .join("");
 
+    state.initialFormSnapshot = captureFormSnapshot();
+
     els.modalBackdrop.classList.remove("hidden");
     els.modalBackdrop.setAttribute("aria-hidden", "false");
-    els.formFields.querySelector("input, select, textarea")?.focus();
+    const firstControl = els.formFields.querySelector("input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
+    (firstControl || els.btnCloseModal)?.focus();
 }
 
 function closeModal() {
@@ -790,6 +1121,78 @@ function closeModal() {
     els.form.reset();
     state.editingId = null;
     state.editingRecord = null;
+    state.initialFormSnapshot = null;
+
+    if (state.lastFocusedElement && document.contains(state.lastFocusedElement)) {
+        state.lastFocusedElement.focus();
+    }
+    state.lastFocusedElement = null;
+}
+
+async function requestCloseModal() {
+    if (state.busy) return;
+    if (!hasUnsavedChanges()) {
+        closeModal();
+        return;
+    }
+
+    const discard = await showConfirmDialog({
+        title: "Descartar cambios",
+        message: "Tienes cambios sin guardar en el formulario. ¿Deseas descartarlos y cerrar?",
+        confirmText: "Descartar cambios",
+        cancelText: "Seguir editando",
+        variant: "warning",
+    });
+
+    if (discard) {
+        closeModal();
+    }
+}
+
+function closeConfirmDialog(accepted) {
+    if (!state.confirmResolver) return;
+    const resolve = state.confirmResolver;
+    state.confirmResolver = null;
+
+    els.confirmBackdrop.classList.add("hidden");
+    els.confirmBackdrop.setAttribute("aria-hidden", "true");
+
+    const returnTarget = state.confirmReturnFocus;
+    state.confirmReturnFocus = null;
+    if (returnTarget && document.contains(returnTarget)) {
+        returnTarget.focus();
+    }
+
+    resolve(Boolean(accepted));
+}
+
+function showConfirmDialog({
+    title,
+    message,
+    confirmText = "Confirmar",
+    cancelText = "Cancelar",
+    variant = "danger",
+}) {
+    if (state.confirmResolver) {
+        closeConfirmDialog(false);
+    }
+
+    state.confirmReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    els.confirmTitle.textContent = title;
+    els.confirmMessage.textContent = message;
+    els.btnConfirmAccept.textContent = confirmText;
+    els.btnConfirmCancel.textContent = cancelText;
+
+    els.btnConfirmAccept.className = variant === "primary" ? "btn btn-primary" : "btn btn-danger";
+    els.confirmIcon.classList.toggle("is-warning", variant === "warning");
+
+    els.confirmBackdrop.classList.remove("hidden");
+    els.confirmBackdrop.setAttribute("aria-hidden", "false");
+    els.btnConfirmCancel.focus();
+
+    return new Promise((resolve) => {
+        state.confirmResolver = resolve;
+    });
 }
 
 /* ============================================================================
@@ -1100,7 +1503,7 @@ async function syncLiveReferencesAndCheckDuplicates(mod, payload, editingId) {
             return {
                 ok: false,
                 status: res.status,
-                title: "No se pudo verificar los datos",
+                title: "No se pudieron verificar los datos",
                 message: res.descripcion,
             };
         }
@@ -1176,7 +1579,7 @@ async function handleSaveRecord(event) {
             showToast(
                 "error",
                 res.status,
-                `No se pudo ${isEdit ? "actualizar" : "crear"} el ${mod.singular.toLowerCase()}`,
+                `No se pudo ${isEdit ? "actualizar" : "crear"} ${mod.article} ${mod.singular.toLowerCase()}`,
                 res.descripcion
             );
             return;
@@ -1186,7 +1589,7 @@ async function handleSaveRecord(event) {
         showToast(
             "success",
             res.status,
-            isEdit ? `${mod.singular} actualizado` : `${mod.singular} creado`,
+            isEdit ? `${mod.singular} ${inflect(mod, "actualizad")}` : `${mod.singular} ${inflect(mod, "cread")}`,
             res.descripcion
         );
 
@@ -1249,7 +1652,18 @@ async function handleDeleteRecord(id) {
     const mod = MODULES[state.activeSection];
     if (!mod) return;
 
-    if (!confirm(`¿Seguro que deseas eliminar este ${mod.singular.toLowerCase()}?`)) return;
+    const item = (state.records[mod.key] || []).find((r) => String(getRecordId(r)) === String(id));
+    const summary = getRecordSummary(mod, item);
+    const labelText = summary ? `«${summary}»` : "";
+
+    const confirmed = await showConfirmDialog({
+        title: `Eliminar ${mod.singular.toLowerCase()}`,
+        message: `¿Seguro que deseas eliminar ${mod.article} ${mod.singular.toLowerCase()} ${labelText}? Esta acción no se puede deshacer.`.replace(/\s+\?/, "?"),
+        confirmText: "Eliminar",
+        cancelText: "Cancelar",
+        variant: "danger",
+    });
+    if (!confirmed) return;
 
     state.busy = true;
     try {
@@ -1257,7 +1671,7 @@ async function handleDeleteRecord(id) {
         for (const rule of depRules) {
             const depRes = await obtenerTodos(rule.collection);
             if (!depRes.ok || !Array.isArray(depRes.data)) {
-                showToast("error", depRes.status, "No se pudo verificar dependencias", depRes.descripcion);
+                showToast("error", depRes.status, "No se pudieron verificar dependencias", depRes.descripcion);
                 return;
             }
             const count = depRes.data.filter((r) => String(r[rule.field]) === String(id)).length;
@@ -1273,13 +1687,13 @@ async function handleDeleteRecord(id) {
             showToast(
                 "error",
                 res.status,
-                `No se pudo eliminar el ${mod.singular.toLowerCase()}`,
+                `No se pudo eliminar ${mod.article} ${mod.singular.toLowerCase()}`,
                 res.descripcion
             );
             return;
         }
 
-        showToast("success", res.status, `${mod.singular} eliminado`, res.descripcion);
+        showToast("success", res.status, `${mod.singular} ${inflect(mod, "eliminad")}`, res.descripcion);
         await handleLoadModule(mod.key, false);
     } finally {
         state.busy = false;
@@ -1287,16 +1701,23 @@ async function handleDeleteRecord(id) {
 }
 
 /* ============================================================================
- * 5. NAVEGACIÓN, MENÚ RESPONSIVO Y EVENTOS
+ * 5. NAVEGACIÓN, MENÚ RESPONSIVO, TECLADO Y EVENTOS
  * ============================================================================ */
 
 function selectSection(sectionKey) {
     state.activeSection = sectionKey;
     els.searchInput.value = "";
+    els.btnClearSearch.classList.add("hidden");
     closeMobileMenu();
 
     els.navLinks.forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.section === sectionKey);
+        const isActive = btn.dataset.section === sectionKey;
+        btn.classList.toggle("active", isActive);
+        if (isActive) {
+            btn.setAttribute("aria-current", "page");
+        } else {
+            btn.removeAttribute("aria-current");
+        }
     });
 
     if (sectionKey === "inicio" || !MODULES[sectionKey]) {
@@ -1311,16 +1732,25 @@ function selectSection(sectionKey) {
     els.topbarTitle.textContent = mod.title;
     els.moduleTitle.textContent = mod.title;
     els.moduleSubtitle.textContent = mod.description;
-    els.btnNewLabel.textContent = `Nuevo ${mod.singular}`;
+    els.btnNewLabel.textContent = mod.newLabel;
 
     els.dashboardView.classList.add("hidden");
     els.crudView.classList.remove("hidden");
     handleLoadModule(mod.key, true);
 }
 
+function updateMenuExpandedState() {
+    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    const isExpanded = isMobile
+        ? document.body.classList.contains("menu-open")
+        : !document.body.classList.contains("sidebar-collapsed");
+    els.btnToggleMenu.setAttribute("aria-expanded", String(isExpanded));
+}
+
 function closeMobileMenu() {
     document.body.classList.remove("menu-open");
     els.sidebarBackdrop.classList.add("hidden");
+    updateMenuExpandedState();
 }
 
 function toggleMenu() {
@@ -1328,8 +1758,13 @@ function toggleMenu() {
     if (isMobile) {
         const isOpen = document.body.classList.toggle("menu-open");
         els.sidebarBackdrop.classList.toggle("hidden", !isOpen);
+        updateMenuExpandedState();
+        if (isOpen) {
+            els.sidebar.querySelector(".nav-link.active, .nav-link")?.focus();
+        }
     } else {
         document.body.classList.toggle("sidebar-collapsed");
+        updateMenuExpandedState();
     }
 }
 
@@ -1353,11 +1788,77 @@ els.btnTest404.addEventListener("click", handleTest404);
 els.btnCloseFriendlyAlert.addEventListener("click", hideFriendlyAlert);
 els.btnRefresh.addEventListener("click", () => handleLoadModule(state.activeSection, true));
 els.btnNew.addEventListener("click", () => openModal());
-els.btnCloseModal.addEventListener("click", closeModal);
-els.btnCancel.addEventListener("click", closeModal);
+els.btnCloseModal.addEventListener("click", requestCloseModal);
+els.btnCancel.addEventListener("click", requestCloseModal);
 els.modalBackdrop.addEventListener("click", (e) => {
-    if (e.target === els.modalBackdrop) closeModal();
+    if (e.target === els.modalBackdrop) requestCloseModal();
 });
+
+els.btnCloseConfirm.addEventListener("click", () => closeConfirmDialog(false));
+els.btnConfirmCancel.addEventListener("click", () => closeConfirmDialog(false));
+els.btnConfirmAccept.addEventListener("click", () => closeConfirmDialog(true));
+els.confirmBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.confirmBackdrop) closeConfirmDialog(false);
+});
+
+els.btnClearSearch.addEventListener("click", () => {
+    els.searchInput.value = "";
+    applyFilter();
+    els.searchInput.focus();
+});
+
+els.btnEmptyAction.addEventListener("click", () => {
+    const action = els.btnEmptyAction.dataset.emptyAction;
+    if (action === "clear-search") {
+        els.searchInput.value = "";
+        applyFilter();
+        els.searchInput.focus();
+    } else if (action === "create") {
+        openModal();
+    }
+});
+
+document.addEventListener("keydown", (e) => {
+    const confirmOpen = !els.confirmBackdrop.classList.contains("hidden");
+    const modalOpen = !els.modalBackdrop.classList.contains("hidden");
+
+    if (e.key === "Escape") {
+        if (confirmOpen) {
+            e.preventDefault();
+            closeConfirmDialog(false);
+            return;
+        }
+        if (modalOpen) {
+            e.preventDefault();
+            requestCloseModal();
+            return;
+        }
+        if (document.body.classList.contains("menu-open")) {
+            e.preventDefault();
+            closeMobileMenu();
+            els.btnToggleMenu.focus();
+        }
+        return;
+    }
+
+    if (e.key === "Tab" && (confirmOpen || modalOpen)) {
+        const container = confirmOpen ? els.confirmBackdrop : els.modalBackdrop;
+        const focusables = getFocusableElements(container);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    }
+});
+
+window.addEventListener("resize", updateMenuExpandedState);
 function validateFieldEvent(target, normalizeControl = false) {
     const mod = MODULES[state.activeSection];
     if (!mod || !(target instanceof HTMLElement) || !target.getAttribute("name")) return;
@@ -1417,4 +1918,5 @@ els.tableBody.addEventListener("click", (e) => {
 });
 
 // Inicializar aplicación
+updateMenuExpandedState();
 selectSection("inicio");

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
     <div class="app-shell">
         <aside id="sidebar" class="sidebar" aria-label="Menú lateral">
             <a href="#inicio" class="brand" data-section="inicio">
@@ -16,7 +17,7 @@
             </a>
 
             <nav id="nav-menu" class="nav-menu" aria-label="Navegación principal">
-                <button type="button" class="nav-link active" data-section="inicio">
+                <button type="button" class="nav-link active" data-section="inicio" aria-current="page">
                     <span class="icon" style="--icon-url: url('../icons/house.png')" aria-hidden="true"></span>
                     <span>Inicio</span>
                 </button>
@@ -51,13 +52,13 @@
 
         <div class="workspace">
             <header class="topbar">
-                <button type="button" id="btn-toggle-menu" class="btn-icon-square" aria-label="Alternar menú" title="Alternar menú">
+                <button type="button" id="btn-toggle-menu" class="btn-icon-square" aria-label="Alternar menú lateral" title="Alternar menú lateral" aria-controls="sidebar" aria-expanded="true">
                     <span class="icon" style="--icon-url: url('../icons/menu.png')" aria-hidden="true"></span>
                 </button>
                 <span id="topbar-title" class="topbar-title">Inicio</span>
             </header>
 
-            <main class="app-container">
+            <main id="main-content" class="app-container" tabindex="-1">
                 <div id="friendly-alert" class="friendly-alert hidden" role="alert">
                     <span class="icon friendly-alert-icon" style="--icon-url: url('../icons/circle-alert.png')" aria-hidden="true"></span>
                     <div class="friendly-alert-body">
@@ -119,19 +120,25 @@
                                 placeholder="Buscar en la tabla..."
                                 aria-label="Buscar registros"
                             />
+                            <button type="button" id="btn-clear-search" class="btn-clear-search hidden" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
+                                <span class="icon" style="--icon-url: url('../icons/x.png')" aria-hidden="true"></span>
+                            </button>
                         </div>
-                        <div class="stats">
+                        <div class="stats" aria-live="polite" aria-atomic="true">
                             Total: <strong id="total-count">0</strong>
                         </div>
                     </div>
 
                     <div class="card">
-                        <div id="loading-state" class="state-message hidden">
+                        <div id="loading-state" class="state-message hidden" role="status">
                             Cargando registros...
                         </div>
 
-                        <div id="empty-state" class="state-message hidden">
-                            No hay registros guardados todavía.
+                        <div id="empty-state" class="state-message hidden" role="status">
+                            <span id="empty-state-icon" class="icon state-icon" style="--icon-url: url('../icons/clipboard-list.png')" aria-hidden="true"></span>
+                            <p id="empty-state-title" class="state-title">No hay registros guardados todavía.</p>
+                            <p id="empty-state-desc" class="state-desc"></p>
+                            <button type="button" id="btn-empty-action" class="btn btn-secondary btn-sm hidden"></button>
                         </div>
 
                         <div class="table-responsive">
@@ -168,8 +175,30 @@
         </div>
     </div>
 
-    <!-- Mensajes emergentes (3 segundos) -->
-    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+    <!-- Modal de confirmación personalizado -->
+    <div id="confirm-backdrop" class="modal-backdrop modal-backdrop-confirm hidden" aria-hidden="true">
+        <div class="modal modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+            <div class="modal-header">
+                <div class="confirm-header-title">
+                    <span id="confirm-icon" class="icon confirm-icon" style="--icon-url: url('../icons/circle-alert.png')" aria-hidden="true"></span>
+                    <h2 id="confirm-title">Confirmar acción</h2>
+                </div>
+                <button type="button" id="btn-close-confirm" class="btn-icon-close" aria-label="Cerrar confirmación">
+                    <span class="icon" style="--icon-url: url('../icons/x.png')" aria-hidden="true"></span>
+                </button>
+            </div>
+            <div class="confirm-body">
+                <p id="confirm-message" class="confirm-message"></p>
+            </div>
+            <div class="modal-footer confirm-footer">
+                <button type="button" id="btn-confirm-cancel" class="btn btn-secondary">Cancelar</button>
+                <button type="button" id="btn-confirm-accept" class="btn btn-danger">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cola de notificaciones emergentes (1 a la vez, 2s éxito / 5s error) -->
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <script type="module" src="./js/ui.js"></script>
 </body>
