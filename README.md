@@ -70,20 +70,15 @@ Aplicación web MVP independiente para administrar la información académica de
 
 ![Alerta amigable ante recurso inexistente 404](docs/img/prueba-404-no-bloqueante.png)
 
-## Evaluación funcional (Semáforo v1.0.0)
+## Validación y pruebas
 
-Criterio: 🟢 **Verde** (aprobado) · 🟡 **Amarillo** (parcial) · 🔴 **Rojo** (grave).
+La versión `v1.0.0` superó todas las pruebas funcionales y de regresión en los seis módulos sobre un entorno aislado (`db.json` temporal), verificando operaciones `GET`, `POST`, `PUT`, `PATCH` y `DELETE`, validaciones instantáneas, cola de notificaciones, precisión decimal, accesibilidad y diseño móvil (todos los criterios en estado 🟢 Verde).
 
-| Aspecto evaluado | Estado | Evidencia observada |
-|---|---|---|
-| CRUD y persistencia en los 6 módulos (`db.json` aislado) | 🟢 Verde | `POST` (`201`), `GET` (`200`), `PUT` (`200`), `PATCH` (`200`), `DELETE` (`200`) y prueba `404` verificados; persistencia comprobada y limpieza final a `0` registros en las 6 colecciones (`109` peticiones HTTP). |
-| Validaciones instantáneas e integridad referencial | 🟢 Verde | Errores inmediatos al escribir (`AD--1`, `Juan123`), límite de 2 decimales en notas, `aria-describedby` y bloqueo de eliminación con registros dependientes. |
-| Notificaciones emergentes (cola, brevedad y cambio de módulo) | 🟢 Verde | Ancho `312 px` abajo a la derecha; el error no interrumpe un éxito activo y pasa al frente de la cola; mensajes sin redundancia (`404 Recurso no encontrado`); limpieza al cambiar de módulo. |
-| Precisión decimal en calificaciones | 🟢 Verde | Notas con 2 decimales (`2.95`, `3.75`) conservan exactitud visual y el resaltado `< 3.0` aplica correctamente sobre `2.95`. |
-| Accesibilidad, teclado y diseño móvil | 🟢 Verde | `.skip-link`, `aria-current="page"`, `role="switch"`, modales personalizados (`Escape` y confirmación de cambios sin guardar) sin diálogos nativos, y vista `390×844` sin desbordamiento horizontal. |
+Consulta el informe completo, el semáforo de evaluación y las evidencias en [Evaluación funcional y pruebas](docs/TESTING.md).
 
 ## Documentación del repositorio
 
+- [Evaluación funcional y pruebas](docs/TESTING.md)
 - [Guía de colaboración y flujo de ramas](CONTRIBUTING.md)
 - [Convenciones de commits](docs/COMMITS.md)
 - [Historial de cambios](CHANGELOG.md)
