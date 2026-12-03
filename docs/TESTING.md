@@ -20,7 +20,7 @@ Este documento concentra los resultados de auditoría, pruebas funcionales, prue
 |---|---|---|
 | CRUD y persistencia en los seis módulos (`db.json` aislado) | 🟢 Verde | `POST` (`201`), `GET` (`200`), `PUT` (`200`), `PATCH` (`200`), `DELETE` (`200`) y prueba `404` ejecutados (`109` peticiones HTTP); persistencia verificada vía API (`duracion: 27`, `estado: "Inactivo"`, `nota: 3.75`) y limpieza final a `0` registros en las 6 colecciones. |
 | Validaciones instantáneas e integridad referencial | 🟢 Verde | Errores inmediatos al escribir (`AD--1`, `Juan123`), límite de hasta 2 decimales en notas, `aria-describedby` enlazado a cada mensaje de error y bloqueo de eliminación con registros dependientes (`aprendizDeleteBlockedCount: 1`). |
-| Cola de notificaciones (prioridad, brevedad y cambio de módulo) | 🟢 Verde | Contenedor en esquina inferior derecha (`312 px` de ancho); los errores no interrumpen una notificación exitosa activa y pasan al frente de la cola; mensajes sin redundancia (`404 Recurso no encontrado`); limpieza automática al cambiar de módulo. |
+| Cola de notificaciones (prioridad, brevedad y reducción de `GET`) | 🟢 Verde | Contenedor en esquina inferior derecha (`312 px`); sin avisos innecesarios al navegar entre módulos (`toastCountAfterNavOnly: 0`); errores priorizados sin interrumpir éxitos activos, mensajes claros sin redundancia y limpieza al cambiar de sección. |
 | Precisión decimal en calificaciones | 🟢 Verde | Notas con 2 decimales (`2.95`, `3.75`) conservan exactitud visual y el resaltado `< 3.0` aplica correctamente sobre `2.95` sin redondeo engañoso a `3.0`. |
 | Accesibilidad, teclado y responsividad móvil | 🟢 Verde | Enlace `.skip-link`, `aria-current="page"`, `role="switch"`, modales personalizados sin `window.confirm`/`window.alert`, cierre con `Escape` (modal, confirmación de cambios sin guardar y menú móvil) y vista `390×844` sin desbordamiento horizontal (`scrollWidth: 390`, `clientWidth: 390`). |
 
@@ -45,11 +45,12 @@ Antes de cerrar la versión `v1.0.0` se revisaron en código y en ejecución los
 | **Cursos** | Creación (`POST`) con relación a instructor, visualización legible de intensidad horaria (`60 h`) y búsqueda por nombre del instructor. | 🟢 Verde |
 | **Matrículas** | Concordancia gramatical (`Nueva matrícula`), creación (`POST`) vinculando aprendiz y curso, y búsqueda por datos del aprendiz relacionado. | 🟢 Verde |
 | **Calificaciones** | Creación (`POST`) con nota `2.95` y resaltado `< 3.0`, edición (`PUT`) a `3.75` con transición a nota aprobada, persistencia y eliminación (`DELETE`). | 🟢 Verde |
-| **Panel inicial (`Inicio`)** | Conteo de los 6 módulos y prueba controlada `404 Not Found` con alerta amigable cerrable sin bloquear la actualización del panel. | 🟢 Verde |
+| **Panel inicial (`Inicio`)** | Conteo de los 6 módulos actualizado automáticamente al entrar o volver a la pestaña (HTTP `200`), sin botones redundantes en la tarjeta principal. | 🟢 Verde |
+| **Manejo de HTTP `404` (entorno aislado)** | Validación de `consultarRecursoInexistente()` en `front-end/js/app.js` (`status: 404`) y petición `PATCH` sobre registro inexistente con notificación no bloqueante y recuperación automática al navegar. | 🟢 Verde |
 
 ## Evidencias visuales
 
 - [Ejecución simultánea del cliente web y consola de JSON Server](img/ejecucion-simultanea-consola.png)
 - [Alternancia de estado Activo e Inactivo con PATCH en Aprendices](img/aprendices-patch-estado.png)
 - [Resaltado visual de calificaciones inferiores a 3.0 con precisión decimal](img/calificaciones-nota-baja.png)
-- [Prueba controlada 404 Not Found sin bloqueo](img/prueba-404-no-bloqueante.png)
+- [Manejo controlado de error HTTP 404 sin bloqueo](img/prueba-404-no-bloqueante.png)
