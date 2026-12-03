@@ -39,6 +39,7 @@ const state = {
     lastFocusedElement: null,
     confirmResolver: null,
     confirmReturnFocus: null,
+    lastSyncAt: 0,
     busy: false,
 };
 
@@ -52,7 +53,6 @@ const els = {
 
     dashboardView: document.getElementById("dashboard-view"),
     dashboardGrid: document.getElementById("dashboard-grid"),
-    btnRefreshDashboard: document.getElementById("btn-refresh-dashboard"),
     friendlyAlert: document.getElementById("friendly-alert"),
     friendlyAlertTitle: document.getElementById("friendly-alert-title"),
     friendlyAlertMessage: document.getElementById("friendly-alert-message"),
@@ -61,7 +61,6 @@ const els = {
     crudView: document.getElementById("crud-view"),
     moduleTitle: document.getElementById("module-title"),
     moduleSubtitle: document.getElementById("module-subtitle"),
-    btnRefresh: document.getElementById("btn-refresh"),
     btnNew: document.getElementById("btn-new"),
     btnNewLabel: document.getElementById("btn-new-label"),
     searchInput: document.getElementById("search-input"),
@@ -100,19 +99,19 @@ const els = {
 const PATTERNS = {
     codigo: {
         regex: /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/,
-        message: "Usa letras o dígitos; los guiones solo pueden separar bloques (ej. ADSO-01).",
+        message: "Usa letras o números; solo se permiten guiones en medio (ej. ADSO-01).",
     },
     soloLetras: {
         regex: /^\p{L}[\p{L}\p{M}]*(?:(?: |'|-|\. )\p{L}[\p{L}\p{M}]*)*\.?$/u,
-        message: "Usa solo letras y separadores válidos (sin signos repetidos ni números).",
+        message: "Usa solo letras y espacios (sin números ni signos repetidos).",
     },
     documento: {
         regex: /^(?!0+$)\d{5,12}$/,
-        message: "Usa entre 5 y 12 dígitos numéricos válidos, sin puntos ni todos en cero.",
+        message: "Ingresa entre 5 y 12 números, sin puntos ni todos en cero.",
     },
     telefono: {
         regex: /^(?!0+$)\d{7,10}$/,
-        message: "Usa entre 7 y 10 dígitos numéricos válidos, sin espacios ni todos en cero.",
+        message: "Ingresa entre 7 y 10 números, sin espacios ni todos en cero.",
     },
     correo: {
         regex: /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i,
@@ -743,7 +742,7 @@ function resolveRelationLabel(relationKey, id, emptyFallback = "—") {
     if (!id) return emptyFallback;
     const list = state.records[relationKey] || [];
     const found = list.find((item) => String(getRecordId(item)) === String(id));
-    if (!found) return "Registro no disponible";
+    if (!found) return "No disponible";
 
     if (relationKey === "aprendices" || relationKey === "instructores") {
         return getFullName(found) || found.documento || "Sin nombre";
@@ -1332,8 +1331,8 @@ function validateSingleField(field, rawValue) {
         if (!numericPattern.test(normalizedNum)) {
             return {
                 error: field.integer
-                    ? "Ingresa únicamente dígitos enteros positivos."
-                    : "Ingresa un número válido con máximo 2 decimales (sin notación científica).",
+                    ? "Ingresa solo números enteros positivos."
+                    : "Ingresa un número válido con máximo 2 decimales (ej. 4.5).",
                 parsed: value,
             };
         }
@@ -1458,12 +1457,13 @@ function validateForm(mod) {
 
 async function handleLoadDashboard(notifySuccess = false) {
     const resumen = await consultarResumenInicial();
+    state.lastSyncAt = Date.now();
     state.records = { ...state.records, ...resumen.colecciones };
     if (state.activeSection !== "inicio") return;
     renderDashboard();
 
     if (!resumen.ok) {
-        showToast("error", resumen.status, "Error al consultar el panel", resumen.descripcion, "inicio");
+        showToast("error", resumen.status, "No se pudo cargar el panel", resumen.descripcion, "inicio");
     } else if (notifySuccess) {
         const total = Object.values(resumen.colecciones).reduce(
             (acc, list) => acc + (Array.isArray(list) ? list.length : 0),
@@ -1479,17 +1479,18 @@ async function handleLoadDashboard(notifySuccess = false) {
     }
 }
 
-async function handleLoadModule(moduleKey, showSuccessToast = true) {
+async function handleLoadModule(moduleKey, showSuccessToast = false, showLoadingUi = true) {
     const mod = MODULES[moduleKey];
     if (!mod) return;
 
-    setLoading(true);
+    if (showLoadingUi) setLoading(true);
     const deps = mod.deps || [];
     const targets = [moduleKey, ...deps];
 
     const responses = await Promise.all(
         targets.map(async (key) => ({ key, res: await obtenerTodos(key) }))
     );
+    state.lastSyncAt = Date.now();
 
     for (const { key, res } of responses) {
         if (res.ok && Array.isArray(res.data)) {
@@ -1500,7 +1501,7 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
     if (state.activeSection !== moduleKey) return;
 
     const mainRes = responses.find((r) => r.key === moduleKey)?.res;
-    setLoading(false);
+    if (showLoadingUi) setLoading(false);
 
     if (!mainRes || !mainRes.ok) {
         state.records[moduleKey] = [];
@@ -1508,8 +1509,8 @@ async function handleLoadModule(moduleKey, showSuccessToast = true) {
         showToast(
             "error",
             mainRes?.status ?? "Sin conexión",
-            `Error al consultar ${mod.title.toLowerCase()}`,
-            mainRes?.descripcion || "No fue posible obtener los registros.",
+            `No se pudieron cargar los ${mod.title.toLowerCase()}`,
+            mainRes?.descripcion || "Verifica que el servicio local esté activo e intenta nuevamente.",
             moduleKey
         );
         return;
@@ -1538,7 +1539,7 @@ async function syncLiveReferencesAndCheckDuplicates(mod, payload, editingId) {
             return {
                 ok: false,
                 status: res.status,
-                title: "No se pudieron verificar los datos",
+                title: "No pudimos comprobar la información",
                 message: res.descripcion,
             };
         }
@@ -1551,12 +1552,12 @@ async function syncLiveReferencesAndCheckDuplicates(mod, payload, editingId) {
                 (rel) => String(getRecordId(rel)) === String(payload[field.name])
             );
             if (!exists) {
-                setFieldError(field.name, "El registro seleccionado ya no está disponible en el servidor.");
+                setFieldError(field.name, "La opción elegida ya no existe. Selecciona otra.");
                 return {
                     ok: false,
                     status: "Validación",
-                    title: "Referencia no disponible",
-                    message: "El registro relacionado ya fue eliminado o no existe.",
+                    title: "Opción ya no disponible",
+                    message: "El registro relacionado fue eliminado. Elige otra opción.",
                 };
             }
         }
@@ -1570,7 +1571,7 @@ async function syncLiveReferencesAndCheckDuplicates(mod, payload, editingId) {
             ok: false,
             status: "Validación",
             title: "Registro duplicado",
-            message: duplicates[0].message,
+            message: "Revisa el campo marcado para evitar duplicados.",
         };
     }
 
@@ -1588,8 +1589,8 @@ async function handleSaveRecord(event) {
         showToast(
             "error",
             "Validación",
-            "Campos incompletos o inválidos",
-            "Revisa los campos marcados en rojo antes de guardar."
+            "Datos incompletos o con errores",
+            "Corrige los campos resaltados antes de guardar."
         );
         return;
     }
@@ -1693,12 +1694,12 @@ async function handleDeleteRecord(id) {
         for (const rule of depRules) {
             const depRes = await obtenerTodos(rule.collection);
             if (!depRes.ok || !Array.isArray(depRes.data)) {
-                showToast("error", depRes.status, "No se pudieron verificar dependencias", depRes.descripcion);
+                showToast("error", depRes.status, "No pudimos validar relaciones", depRes.descripcion);
                 return;
             }
             const count = depRes.data.filter((r) => String(r[rule.field]) === String(id)).length;
             if (count > 0) {
-                showToast("error", "Validación", "Eliminación bloqueada", rule.message(count));
+                showToast("error", "Validación", "No se puede eliminar", rule.message(count));
                 return;
             }
         }
@@ -1759,7 +1760,21 @@ function selectSection(sectionKey) {
 
     els.dashboardView.classList.add("hidden");
     els.crudView.classList.remove("hidden");
-    handleLoadModule(mod.key, true);
+    handleLoadModule(mod.key, false);
+}
+
+function refreshActiveViewSilently() {
+    if (document.hidden || state.busy) return;
+    if (!els.modalBackdrop.classList.contains("hidden") || !els.confirmBackdrop.classList.contains("hidden")) {
+        return;
+    }
+    if (Date.now() - state.lastSyncAt < 3000) return;
+
+    if (state.activeSection === "inicio" || !MODULES[state.activeSection]) {
+        handleLoadDashboard(false);
+    } else {
+        handleLoadModule(state.activeSection, false, false);
+    }
 }
 
 function updateMenuExpandedState() {
@@ -1806,10 +1821,10 @@ els.dashboardGrid.addEventListener("click", (e) => {
     if (card) selectSection(card.dataset.openModule);
 });
 
-els.btnRefreshDashboard.addEventListener("click", () => handleLoadDashboard(true));
 els.btnCloseFriendlyAlert.addEventListener("click", hideFriendlyAlert);
-els.btnRefresh.addEventListener("click", () => handleLoadModule(state.activeSection, true));
 els.btnNew.addEventListener("click", () => openModal());
+window.addEventListener("focus", refreshActiveViewSilently);
+document.addEventListener("visibilitychange", refreshActiveViewSilently);
 els.btnCloseModal.addEventListener("click", requestCloseModal);
 els.btnCancel.addEventListener("click", requestCloseModal);
 els.modalBackdrop.addEventListener("click", (e) => {
